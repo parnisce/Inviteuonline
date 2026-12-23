@@ -26,13 +26,25 @@ export default function Invitations() {
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState('')
   useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (data && !draft) setDraft({ template: data.site.template, theme: data.site.theme ?? {}, content: { headline: '', tagline: '', story: '', map_url: '', dress_code: '', gift_info: '', hero_image: '', hero_overlay: 38, animations: true, monogram_image: '', monogram_text: '', music_url: '', music_title: '', ...data.site.content, scheduleText: lines(data.site.content?.schedule), entourageText: lines(data.site.content?.entourage) } })
-  }, [data, draft])
+    if (data && !draft) { const sc = data.site.content ?? {}; const seeded = Array.isArray(sc.events) && sc.events.length ? sc.events : (w.venue || sc.map_url) ? [{ title: 'Ceremony', venue: w.venue ?? '', address: '', time: '', date: '', map_url: sc.map_url ?? '' }] : []; setDraft({ template: data.site.template, theme: data.site.theme ?? {}, content: { headline: '', tagline: '', story: '', map_url: '', dress_code: '', gift_info: '', hero_image: '', hero_overlay: 38, animations: true, monogram_image: '', monogram_text: '', music_url: '', music_title: '', ...data.site.content, scheduleText: lines(data.site.content?.schedule), entourageText: lines(data.site.content?.entourage), events: seeded, palette: Array.isArray(sc.palette) ? sc.palette : [] } }) }
+  }, [data, draft, w.venue])
   const templates = useMemo(() => (data?.tpl?.length ? data.tpl.map((t) => ({ id: t.slug, name: t.name, premium: t.is_premium, t: styleFor(t.slug) })) : TEMPLATES.map((t) => ({ id: t.id, name: t.name, premium: false, t }))), [data])
   if (loading || !draft) return error ? <ErrorBox error={error} onRetry={reload} /> : <Loading />
   const set = (k) => (v) => setDraft((d) => ({ ...d, content: { ...d.content, [k]: v } }))
   const theme = (k) => (v) => setDraft((d) => ({ ...d, theme: { ...d.theme, [k]: v } }))
-  const content = () => { const { scheduleText, entourageText, ...rest } = draft.content; return { ...rest, schedule: toArr(scheduleText), entourage: toArr(entourageText) } }
+  const HEX = /^#[0-9a-f]{6}$/i
+  const trim = (v) => String(v ?? '').trim()
+  const content = () => {
+    const { scheduleText, entourageText, events: ev, palette: pal, ...rest } = draft.content
+    const events = (ev ?? []).map((e) => ({ title: trim(e.title), venue: trim(e.venue), address: trim(e.address), time: trim(e.time), date: trim(e.date), map_url: trim(e.map_url) })).filter((e) => e.venue || e.address || e.title).slice(0, 4)
+    return { ...rest, schedule: toArr(scheduleText), entourage: toArr(entourageText), events, palette: (pal ?? []).filter((h) => HEX.test(h)).slice(0, 6) }
+  }
+  const events = draft.content.events ?? []
+  const setEv = (i, k) => (v) => set('events')(events.map((e, j) => (j === i ? { ...e, [k]: v } : e)))
+  const addEv = (title) => events.length < 4 && set('events')([...events, { title, venue: '', address: '', time: '', date: '', map_url: '' }])
+  const rmEv = (i) => set('events')(events.filter((_, j) => j !== i))
+  const palette = draft.content.palette ?? []
+  const setColor = (i, v) => set('palette')(palette.map((h, j) => (j === i ? v : h)))
   const ASSETS = { hero_image: 'wedding-media', monogram_image: 'wedding-media', music_url: 'wedding-audio' }
   const saved = (k) => data.site.content?.[k] || ''
   const dropFile = (k, p) => { if (p) supabase.storage.from(ASSETS[k]).remove([p]) }
@@ -116,11 +128,32 @@ export default function Invitations() {
             <FormField f={{ name: 'headline', label: 'Headline (default: couple names)' }} value={draft.content.headline} onChange={set('headline')} />
             <FormField f={{ name: 'tagline', label: 'Small heading above names', help: 'e.g. “Together with their families”' }} value={draft.content.tagline} onChange={set('tagline')} />
             <FormField f={{ name: 'story', label: 'Our story', type: 'textarea', rows: 4 }} value={draft.content.story} onChange={set('story')} /></div></Card>
-          <Card title="Details"><div className="space-y-3">
-            <FormField f={{ name: 'sched', label: 'Schedule — one per line', type: 'textarea', rows: 4, help: 'Format: 3:00 PM | Ceremony' }} value={draft.content.scheduleText} onChange={set('scheduleText')} />
+          <Card title="Venues & maps"><div className="space-y-4">
+            <p className="text-xs text-forest/70">Add your ceremony and reception venues. Guests see each one with its time and date, an embedded Google map and a “Get directions” button.</p>
+            {events.map((ev, i) => <div key={i} className="space-y-3 rounded-lg border border-line bg-ivory p-3">
+              <div className="flex items-center justify-between"><p className="text-sm font-semibold text-forest">Venue {i + 1}</p><Btn variant="ghost" className="!py-1 text-xs" disabled={ro} onClick={() => rmEv(i)}>Remove</Btn></div>
+              <FormField f={{ name: `ev${i}-title`, label: 'Heading', help: 'e.g. Ceremony, Reception' }} value={ev.title} onChange={setEv(i, 'title')} />
+              <FormField f={{ name: `ev${i}-venue`, label: 'Venue name' }} value={ev.venue} onChange={setEv(i, 'venue')} />
+              <FormField f={{ name: `ev${i}-address`, label: 'Address / city', help: 'Used to place the map pin.' }} value={ev.address} onChange={setEv(i, 'address')} />
+              <div className="grid grid-cols-2 gap-3">
+                <FormField f={{ name: `ev${i}-time`, label: 'Time', type: 'time' }} value={ev.time} onChange={setEv(i, 'time')} />
+                <FormField f={{ name: `ev${i}-date`, label: 'Date', type: 'date', help: 'Blank = wedding date.' }} value={ev.date} onChange={setEv(i, 'date')} />
+              </div>
+              <FormField f={{ name: `ev${i}-map`, label: 'Map link (optional)', help: 'Paste a Google Maps link to use for “Get directions”.' }} value={ev.map_url} onChange={setEv(i, 'map_url')} />
+            </div>)}
+            {events.length === 0 && <p className="rounded-lg border border-dashed border-line bg-ivory p-3 text-xs text-forest/60">No venues yet — add one below.</p>}
+            {events.length < 4 && !ro && <div className="flex flex-wrap gap-2"><Btn variant="ghost" className="!py-1.5 text-xs" onClick={() => addEv('Ceremony')}>+ Add ceremony</Btn><Btn variant="ghost" className="!py-1.5 text-xs" onClick={() => addEv('Reception')}>+ Add reception</Btn><Btn variant="ghost" className="!py-1.5 text-xs" onClick={() => addEv('')}>+ Other venue</Btn></div>}</div></Card>
+          <Card title="Dress code & palette"><div className="space-y-3">
+            <FormField f={{ name: 'dress', label: 'Dress code', help: 'e.g. Formal attire' }} value={draft.content.dress_code} onChange={set('dress_code')} />
+            <div><p className="text-sm font-medium text-forest">Color palette (up to 6)</p>
+              <ul className="mt-2 flex flex-wrap items-center gap-3">{palette.map((h, i) => <li key={i} className="group relative">
+                <span className="block h-12 w-12 overflow-hidden rounded-full border border-line"><input type="color" value={HEX.test(h) ? h : '#C5A15B'} disabled={ro} onChange={(e) => setColor(i, e.target.value)} aria-label={`Palette color ${i + 1}`} className="-m-2 h-16 w-16 cursor-pointer border-0 bg-transparent p-0" /></span>
+                {!ro && <button type="button" onClick={() => set('palette')(palette.filter((_, j) => j !== i))} aria-label={`Remove palette color ${i + 1}`} className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-deep text-xs text-warm opacity-0 group-hover:opacity-100 focus:opacity-100">×</button>}</li>)}
+                {palette.length < 6 && !ro && <li><button type="button" onClick={() => set('palette')([...palette, '#C5A15B'])} aria-label="Add a palette color" className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-dashed border-line text-xl text-forest/60 hover:border-forest hover:text-forest">+</button></li>}</ul>
+              <p className="mt-1 text-xs text-forest/55">Guests see these as round swatches under the dress code.</p></div></div></Card>
+          <Card title="Timeline, entourage & gifts"><div className="space-y-3">
+            <FormField f={{ name: 'sched', label: 'Wedding day timeline — one per line', type: 'textarea', rows: 5, help: 'Format: 3:00 PM | Ceremony. Shown as a vertical timeline.' }} value={draft.content.scheduleText} onChange={set('scheduleText')} />
             <FormField f={{ name: 'ent', label: 'Entourage — one per line', type: 'textarea', rows: 4, help: 'e.g. Maid of Honor: Jane Doe' }} value={draft.content.entourageText} onChange={set('entourageText')} />
-            <FormField f={{ name: 'map', label: 'Map link (https://…)', help: 'Leave blank to search the venue name on Google Maps.' }} value={draft.content.map_url} onChange={set('map_url')} />
-            <FormField f={{ name: 'dress', label: 'Dress code' }} value={draft.content.dress_code} onChange={set('dress_code')} />
             <FormField f={{ name: 'gift', label: 'Gift information', type: 'textarea', rows: 3 }} value={draft.content.gift_info} onChange={set('gift_info')} /></div></Card>
           <Card title="Colors & typography"><div className="grid grid-cols-3 gap-3 text-xs">{[['bg', 'Background'], ['ink', 'Text'], ['accent', 'Accent']].map(([k, l]) => <label key={k} className="block font-medium text-forest">{l}<input type="color" value={draft.theme[k] || '#ffffff'} onChange={(e) => theme(k)(e.target.value)} className="mt-1 h-10 w-full cursor-pointer rounded border border-line" /></label>)}</div>
             <div className="mt-3"><FormField f={{ name: 'font', label: 'Typeface', type: 'select', allowEmpty: true, options: [{ value: 'serif', label: 'Elegant serif' }, { value: 'script', label: 'Romantic italic' }, { value: 'calligraphy', label: 'Calligraphy script' }, { value: 'sans', label: 'Modern sans' }] }} value={draft.theme.font ?? ''} onChange={(v) => theme('font')(v || undefined)} /></div>

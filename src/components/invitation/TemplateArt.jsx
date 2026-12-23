@@ -306,6 +306,11 @@ function Frame({ kind, gold }) {
  * Template artwork layer. Render as the first child of the (relative, isolate, overflow-hidden) hero.
  * Props are the resolved colors, so custom theme colors recolor the art.
  */
+/** Deep-green banner with a curved lower edge across the top of the Forest Banner template. */
+function GreenBand({ className, green }) {
+  return <svg viewBox="0 0 400 70" preserveAspectRatio="none" className={className} aria-hidden="true"><path d="M0 0H400V38C300 72 100 72 0 38Z" fill={green} /><path d="M0 48C100 82 300 82 400 48" fill="none" stroke="#B8976B" strokeWidth="1.2" opacity=".8" /></svg>
+}
+
 export function Backdrop({ id, bg, accent, gold, className = '' }) {
   const u = useUid()
   const corner = 'pointer-events-none absolute -z-10'
@@ -316,11 +321,12 @@ export function Backdrop({ id, bg, accent, gold, className = '' }) {
   else if (id === 'luxury') body = <Marble className={cls(corner, 'inset-0 h-full w-full')} />
   else if (id === 'botanical') body = <><Wash accent={accent} className={cls(corner, 'inset-0 h-full w-full')} /><BotanicalSide u={`${u}l`} className={cls(corner, 'left-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /><BotanicalSide u={`${u}r`} flip className={cls(corner, 'right-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /></>
   else if (id === 'brown') body = <><Grain className={cls(corner, 'inset-0 h-full w-full')} /><DriedSprig className={cls(corner, 'left-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /><DriedSprig flip className={cls(corner, 'right-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /></>
+  else if (id === 'green') body = <GreenBand green={accent} className={cls(corner, 'left-0 top-0 h-[5.5rem] w-full @3xl:h-[8rem]')} />
   else if (id === 'modern') body = <><MountainScene className={cls(corner, 'inset-0 h-full w-full')} /><CoupleSilhouette className={cls(corner, 'bottom-0 left-1/2 h-[min(19rem,46%)] w-auto -translate-x-1/2')} /></>
   const t = TEMPLATE_FRAME[id]
   return <div className={cls('pointer-events-none absolute inset-0 -z-20', className)} aria-hidden="true"><div className="absolute inset-0 -z-30" style={{ background: bg }} />{body}{t && <Frame kind={t} gold={gold} />}</div>
 }
-const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval' }
+const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval', green: 'double' }
 
 /** Small ornamental divider (line · ornament · line). */
 export function Ornament({ id, accent, className = '' }) {
