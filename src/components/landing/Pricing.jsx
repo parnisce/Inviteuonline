@@ -1,98 +1,84 @@
-import Reveal from '@/components/Reveal'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import Reveal from '@/components/Reveal'
+import Icon from '@/components/Icon'
+import { supabase } from '@/lib/supabase'
 
-function Check() {
-  return (
-    <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-forest" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 12.5l5 5L20 6.5" />
-    </svg>
-  )
-}
-
-const FREE = ['Up to 30 guests', 'Every invitation template', 'Personal RSVP links', 'Basic seating planner', 'Guest list export']
-const PRO = [
-  'Unlimited guests',
-  'Custom colors, fonts & ornaments',
-  'Door check-in & day-of tools',
-  'QR guest photo album',
-  'Co-planner accounts',
-  'Custom web address',
+// Development-only fallback so the page is reviewable before the migration is run.
+// Never shown in production builds; production reads only from the `plans` table.
+const DEV_FALLBACK = [
+  { id: 'basic', name: 'Basic', tagline: 'Plan the day, keep it on budget.', monthly_price: 299, annual_price: 2990, is_recommended: false, inherits_from: null, features: ['Wedding dashboard', 'Wedding checklist', 'Budget management', 'Vendor management', 'Up to 100 guests', 'Basic reports'] },
+  { id: 'pro', name: 'Pro', tagline: 'Invite and collect RSVPs online.', monthly_price: 699, annual_price: 6990, is_recommended: false, inherits_from: 'basic', features: ['Up to 300 guests', 'Digital wedding invitation', 'Online RSVP', 'Invitation QR code', 'Personalized wedding URL', 'Guest reminders', 'Meal preferences'] },
+  { id: 'premium', name: 'Premium', tagline: 'The complete wedding-day experience.', monthly_price: 1499, annual_price: 14990, is_recommended: true, inherits_from: 'pro', features: ['Unlimited guests', 'Premium templates', 'Advanced invitation customization', 'Individual guest QR codes', 'QR check-in scanner', 'Seating planner', 'Coordinator access', 'Wedding day timeline', 'Digital guestbook', 'Guest photo sharing'] },
 ]
 
-function Plan({ name, price, note, features, featured }) {
+const peso = (n) => `₱${Number(n).toLocaleString('en-PH')}`
+
+export function usePlans() {
+  const [state, setState] = useState({ plans: [], loading: true, error: null, isDevData: false })
+  useEffect(() => {
+    let alive = true
+    supabase.from('plans').select('*').eq('is_active', true).order('sort_order').abortSignal(AbortSignal.timeout(8000)).then(({ data, error }) => {
+      if (!alive) return
+      if (!error && data?.length) return setState({ plans: data, loading: false, error: null, isDevData: false })
+      if (import.meta.env.DEV) return setState({ plans: DEV_FALLBACK, loading: false, error: null, isDevData: true })
+      setState({ plans: [], loading: false, error: error?.message ?? 'No plans are available right now.', isDevData: false })
+    })
+    return () => { alive = false }
+  }, [])
+  return state
+}
+
+function PlanCard({ plan, annual, names }) {
+  const price = annual ? plan.annual_price : plan.monthly_price
+  const featured = plan.is_recommended
   return (
-    <div
-      className={`relative rounded-3xl border p-8 shadow-sm ${
-        featured ? 'border-ink/20 bg-ink text-cream' : 'border-ink/10 bg-cream'
-      }`}
-    >
-      {featured && (
-        <span className="absolute -top-3 left-8 rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-ink">
-          Most chosen
-        </span>
-      )}
-      <h3 className="font-display text-xl font-semibold">{name}</h3>
-      <p className={`mt-3 ${featured ? 'text-bark/70' : 'text-bark'}`}>{note}</p>
+    <div className={`relative flex flex-col rounded-2xl border p-8 ${featured ? 'border-gold bg-forest text-warm shadow-2xl lg:-my-4' : 'border-line bg-warm text-forest'}`}>
+      {featured && <span className="absolute -top-3 left-8 rounded-full bg-gold px-3 py-1 text-[0.6rem] font-bold uppercase tracking-[0.2em] text-deep">Recommended</span>}
+      <h3 className="font-display text-3xl font-semibold">{plan.name}</h3>
+      <p className={`mt-1 text-sm ${featured ? 'text-warm/70' : 'text-forest/65'}`}>{plan.tagline}</p>
       <p className="mt-6 flex items-end gap-1">
-        <span className={`font-display text-5xl font-semibold ${featured ? 'text-cream' : ''}`}>{price}</span>
-        <span className={`pb-1.5 text-sm ${featured ? 'text-bark' : 'text-bark'}`}>
-          {featured ? 'one-time · per invitation' : 'free forever'}
-        </span>
+        <span className="font-display text-5xl font-semibold">{peso(price)}</span>
+        <span className={`pb-1.5 text-sm ${featured ? 'text-warm/70' : 'text-forest/60'}`}>/{annual ? 'year' : 'month'}</span>
       </p>
-      <ul className={`mt-8 space-y-3 text-sm ${featured ? '' : ''}`}>
-        {features.map((f) => (
-          <li key={f} className="flex items-start gap-3">
-            <Check />
-            <span className={featured ? 'text-cream/90' : 'text-ink'}>{f}</span>
-          </li>
-        ))}
+      {annual && <p className="mt-1 text-xs text-gold">{peso(plan.monthly_price)}/mo billed monthly</p>}
+      {plan.inherits_from && <p className="mt-6 text-xs font-semibold uppercase tracking-widest text-gold">Everything in {names[plan.inherits_from] ?? plan.inherits_from}, plus:</p>}
+      <ul className={`${plan.inherits_from ? 'mt-3' : 'mt-6'} flex-1 space-y-2.5 text-sm`}>
+        {plan.features.map((f) => <li key={f} className="flex items-start gap-3"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-gold" strokeWidth={2.4} />{f}</li>)}
       </ul>
-      <Link
-        to="/register"
-        className={`mt-8 block rounded-full px-5 py-3 text-center text-sm font-semibold transition ${
-          featured ? 'bg-gold text-ink hover:bg-golddeep hover:text-cream' : 'bg-ink text-cream hover:bg-forest'
-        }`}
-      >
-        {featured ? 'Start free, upgrade anytime' : 'Start your invitation'}
-      </Link>
+      <Link to={`/register?plan=${plan.id}${annual ? '&billing=annual' : ''}`} className={`mt-8 block rounded-md px-5 py-3 text-center text-sm font-semibold transition ${featured ? 'bg-gold text-deep hover:bg-warm' : 'bg-forest text-warm hover:bg-deep'}`}>Start Free Trial</Link>
     </div>
   )
 }
 
 export default function Pricing() {
+  const [annual, setAnnual] = useState(false)
+  const { plans, loading, error, isDevData } = usePlans()
+  const names = Object.fromEntries(plans.map((p) => [p.id, p.name]))
+
   return (
-    <section id="pricing" className="border-t border-ink/10 bg-blush/40 py-24">
-      <div className="mx-auto max-w-6xl px-5">
+    <section id="pricing" className="bg-ivory py-24">
+      <div className="mx-auto max-w-7xl px-5">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-golddeep">Pricing</p>
-          <h2 className="mt-3 font-display text-4xl font-semibold tracking-tight md:text-5xl">
-            Pay once — or don&rsquo;t pay at all.
-          </h2>
-          <p className="mt-4 text-lg text-bark">
-            No subscriptions, no renewals. A free tier that fits small weddings and one-time
-            upgrade when your list outgrows it.
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold">Pricing</p>
+          <h2 className="mt-3 font-display text-4xl font-medium text-forest md:text-5xl">Simple plans for every wedding.</h2>
+          <div role="group" aria-label="Billing period" className="mx-auto mt-8 inline-flex rounded-full border border-line bg-warm p-1 text-sm font-semibold">
+            {[['Monthly', false], ['Annual', true]].map(([label, val]) => (
+              <button key={label} type="button" aria-pressed={annual === val} onClick={() => setAnnual(val)} className={`rounded-full px-5 py-2 transition ${annual === val ? 'bg-forest text-warm' : 'text-forest'}`}>{label}</button>
+            ))}
+          </div>
         </Reveal>
 
-        <Reveal stagger className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
-          <Plan
-            name="Free"
-            price="₱0"
-            note="Small, lovely weddings — and everything you need to try InviteU properly."
-            features={FREE}
-          />
-          <Plan
-            featured
-            name="Lifetime"
-            price="₱1,499"
-            note="One payment, your big day covered, and the page outlives the cake."
-            features={PRO}
-          />
-        </Reveal>
-
-        <Reveal className="mx-auto mt-8 max-w-4xl text-center text-sm text-bark">
-          <p>Your page stays online after the wedding. You keep your guest list and can export it anytime.</p>
-        </Reveal>
+        {loading && <div className="mt-14 grid gap-6 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-[28rem] animate-pulse rounded-2xl bg-line/60" />)}</div>}
+        {error && <p role="alert" className="mt-14 text-center text-forest/70">Pricing is temporarily unavailable. Please try again shortly.</p>}
+        {!loading && !error && (
+          <>
+            <div className="mt-14 grid items-stretch gap-6 lg:grid-cols-3">
+              {plans.map((p) => <PlanCard key={p.id} plan={p} annual={annual} names={names} />)}
+            </div>
+            {isDevData && <p className="mt-6 text-center text-xs text-forest/50">Development preview data — run <code>supabase/migrations/001_plans.sql</code> to load live pricing.</p>}
+          </>
+        )}
       </div>
     </section>
   )

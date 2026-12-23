@@ -1,0 +1,12 @@
+# Edge function settings. Webhooks and cron authenticate themselves (provider signature / CRON_SECRET), so Supabase's JWT check is off for them.
+# create-checkout and cancel-subscription verify the user's JWT in code (requireUser).
+[functions.create-checkout]
+verify_jwt = false
+[functions.cancel-subscription]
+verify_jwt = false
+[functions.xendit-webhook]
+verify_jwt = false
+[functions.stripe-webhook]
+verify_jwt = false
+[functions.cron]
+verify_jwt = false

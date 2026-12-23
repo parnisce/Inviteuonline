@@ -1,100 +1,38 @@
-import { useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { useGSAP } from '@gsap/react'
-import gsap from 'gsap'
-import PetalsCanvas from '@/components/landing/PetalsCanvas'
+import Brand from '@/components/Brand'
+import Botanical from '@/components/Botanical'
+import { Heart } from '@/components/Brand'
 
-/**
- * Shared split-screen shell for Login & Register.
- * Left: decorative forest brand panel with a drifting petal field.
- * Right: the form (passed as children).
- */
+/** Split screen: romantic brand panel (left) + ivory form panel (right). */
 export default function AuthLayout({ switchLink, children }) {
-  const panel = useRef(null)
-
-  useGSAP(
-    () => {
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-      gsap.to('.auth-card', {
-        y: -10,
-        rotate: 3.5,
-        duration: 3,
-        ease: 'sine.inOut',
-        yoyo: true,
-        repeat: -1,
-      })
-    },
-    { scope: panel, dependencies: [] },
-  )
-
   return (
-    <main ref={panel} className="grid min-h-screen bg-paper lg:grid-cols-[1.05fr_1fr]">
-      {/* Brand panel */}
-      <section className="relative hidden overflow-hidden bg-forest p-12 text-cream lg:flex lg:flex-col lg:justify-between">
-        <PetalsCanvas className="pointer-events-none absolute inset-0 h-full w-full opacity-70" />
-        <div aria-hidden="true" className="absolute -right-28 -top-28 z-10 h-80 w-80 rounded-full border border-dashed border-gold/30" />
-        <div aria-hidden="true" className="absolute -bottom-36 -left-24 z-10 h-96 w-96 rounded-full border border-dashed border-gold/20" />
-
-        <Link to="/" className="font-display relative z-10 text-2xl font-semibold tracking-tight">
-          Invite<span className="text-gold">U</span>
-          <span className="text-gold">.</span>
-        </Link>
-
-        <div className="relative z-10 mx-auto my-10">
-          <article className="auth-card relative w-64 -rotate-3 rounded-2xl bg-cream p-6 text-center text-ink shadow-2xl shadow-ink/30">
-            <div className="pointer-events-none absolute inset-2 rounded-xl border border-gold/40" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-golddeep">Save the date</p>
-            <svg viewBox="0 0 24 24" className="mx-auto mt-3 h-4 w-4 fill-gold">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-            </svg>
-            <p className="mt-2 font-display text-2xl italic leading-snug">Maya &amp; Noah</p>
-            <p className="mt-1 text-xs text-bark">June 21, 2027</p>
-            <span className="mt-3 inline-block rounded-full bg-ink px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-cream">
-              RSVP open
-            </span>
+    <main className="grid min-h-screen bg-ivory lg:grid-cols-[1.05fr_1fr]">
+      <section className="relative hidden overflow-hidden bg-deep lg:block">
+        {/* Drop a romantic photograph at /public/images/auth-couple.jpg to use it here. */}
+        <img src="/images/auth-couple.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+        <div className="absolute inset-0 bg-gradient-to-br from-forest via-deep to-deep opacity-90" />
+        <Botanical className="absolute -left-8 top-0 h-80 opacity-25" />
+        <Botanical className="absolute -right-8 bottom-0 h-80 opacity-25" flip />
+        <div className="relative flex h-full flex-col items-center justify-center px-14 text-center text-warm">
+          <article className="relative w-72 -rotate-2 rounded-2xl border border-gold/50 bg-forest p-9 shadow-2xl">
+            <div className="pointer-events-none absolute inset-2 rounded-xl border border-gold/30" />
+            <Heart className="mx-auto h-9 w-9" />
+            <p className="mt-3 font-display text-4xl font-semibold">EverAfter</p>
+            <p className="mt-1 text-[0.6rem] font-semibold uppercase tracking-[0.35em] text-gold">Wedding Planner</p>
+            <span className="mx-auto mt-5 block h-px w-12 bg-gold/60" />
+            <p className="mt-4 font-display text-lg italic text-warm/80">Your Wedding. Beautifully Organized.</p>
           </article>
-        </div>
-
-        <div className="relative z-10 max-w-md">
-          <h2 className="font-display text-3xl font-semibold tracking-tight">One link. Every guest. Zero chaos.</h2>
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {['Personal RSVP links', 'Seating in your browser', 'Guest photo albums'].map((item) => (
-              <li key={item} className="rounded-full border border-cream/25 bg-cream/5 px-3 py-1 text-xs text-cream/90">
-                {item}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs text-cream/60">Free for 30 guests · no card needed · live in minutes</p>
         </div>
       </section>
 
-      {/* Form panel */}
-      <section className="flex flex-col px-6 pb-10 pt-6 sm:px-10 lg:px-14">
-        {/* Mobile brand band — the desktop brand panel is hidden below lg */}
-        <div className="relative mb-8 overflow-hidden rounded-3xl bg-forest px-6 py-7 text-cream lg:hidden">
-          <PetalsCanvas className="pointer-events-none absolute inset-0 h-full w-full opacity-60" />
-          <div aria-hidden="true" className="absolute -right-16 -top-16 h-40 w-40 rounded-full border border-dashed border-gold/30" />
-          <div className="relative z-10">
-            <h2 className="font-display text-2xl font-semibold leading-snug">One link. Every guest. Zero chaos.</h2>
-            <ul className="mt-3 flex flex-wrap gap-1.5">
-              {['Personal RSVP links', 'Seating', 'Photo albums'].map((item) => (
-                <li key={item} className="rounded-full border border-cream/25 bg-cream/5 px-2.5 py-1 text-xs text-cream/90">
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-xs text-cream/60">Free for 30 guests · no card needed · live in minutes</p>
-          </div>
-        </div>
-
+      <section className="flex flex-col px-6 pb-10 pt-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between">
-          <Link to="/" className={`font-display text-xl font-semibold tracking-tight${switchLink ? '' : ' lg:hidden'}`}>
-            Invite<span className="text-golddeep">U</span>
-            <span className="text-gold">.</span>
-          </Link>
-          <div className="ml-auto text-sm text-bark">{switchLink}</div>
+          <Brand className="lg:invisible" />
+          <div className="text-sm text-forest/75">{switchLink}</div>
         </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
+          <div className="hidden justify-center lg:flex"><Brand className="mb-8" /></div>
+          {children}
+        </div>
       </section>
     </main>
   )

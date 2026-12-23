@@ -16,7 +16,7 @@ export default function ResetPassword() {
   const [status, setStatus] = useState('checking')
 
   useEffect(() => {
-    document.title = 'InviteU · Choose a new password'
+    document.title = 'Choose a new password · EverAfter'
   }, [])
 
   useGSAP(
@@ -162,7 +162,7 @@ export default function ResetPassword() {
                 type="submit"
                 disabled={status === 'submitting'}
                 aria-busy={status === 'submitting'}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-ink px-6 py-3 text-sm font-semibold text-cream transition hover:bg-forest disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-md bg-forest px-6 py-3 text-sm font-semibold text-cream transition hover:bg-deep disabled:opacity-60"
               >
                 {status === 'submitting' ? (
                   <>
@@ -194,9 +194,9 @@ export default function ResetPassword() {
             </p>
             <Link
               to="/"
-              className="mt-4 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-cream transition hover:bg-forest"
+              className="mt-4 inline-block rounded-md bg-forest px-5 py-2.5 text-sm font-semibold text-cream transition hover:bg-deep"
             >
-              Back to InviteU
+              Back to EverAfter
             </Link>
           </div>
         )}

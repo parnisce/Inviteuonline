@@ -1,60 +1,32 @@
 import Reveal from '@/components/Reveal'
 
 const FAQS = [
-  {
-    q: 'What exactly is InviteU?',
-    a: 'A home for your wedding logistics: a beautifully designed digital invitation that doubles as your RSVP desk, seating planner, door list and photo album — all reachable from a single link.',
-  },
-  {
-    q: 'Do my guests need to create an account?',
-    a: 'No. They tap their personal link, your invitation opens in their browser, and replying takes one tap. No apps, no passwords, no "who are you again?" screens.',
-  },
-  {
-    q: 'How do the personal RSVP links work?',
-    a: 'When you add a guest (or import a whole relatives-only mess), InviteU generates a unique link per guest. Replies are instantly attributed to the right person — even if they forward the link around the family group.',
-  },
-  {
-    q: 'Can InviteU handle a few hundred guests?',
-    a: 'Yes. Lists in the hundreds are where the planner earns its keep: import in bulk, filter by who replied, and drag confirmed guests between round tables of any size.',
-  },
-  {
-    q: 'Can it do more than weddings?',
-    a: 'Any guest list moment works: debuts, anniversaries, christenings, reunions, corporate dinners. Change the name of the event and the same tools apply.',
-  },
-  {
-    q: 'What happens after the wedding?',
-    a: 'The invitation stays online exactly as you left it, so links in old chats still open. Photo collection can run for as long as you like, and your data is yours to export.',
-  },
+  ['What is EverAfter?', 'An all-in-one wedding planning platform: checklist, budget, guest list, digital invitation, online RSVP, QR check-in and more, in one workspace.'],
+  ['Can both partners manage the wedding?', 'Yes. Invite your partner (and, on supported plans, family or a coordinator) to your workspace with their own login.'],
+  ['Can guests RSVP without creating an account?', 'Yes. Guests open your invitation link or scan your QR code and reply right away. No account or app needed.'],
+  ['How do wedding QR codes work?', 'Your invitation has a public QR code that opens your wedding site. On the Premium plan each confirmed guest also gets a unique QR pass that staff scan at the entrance.'],
+  ['Can I customize my invitation?', 'Yes. Choose a template, then edit text, photos, colors, fonts and sections. Premium adds advanced customization and premium templates.'],
+  ['Can I change my subscription?', 'You can upgrade, downgrade or cancel at any time from your Subscription page.'],
+  ['What happens after my wedding?', 'Your wedding data is never deleted when a subscription ends. You keep access to export your information.'],
+  ['Can my wedding coordinator access the platform?', 'Yes, on the Premium plan you can give your coordinator access to the timeline, guest list and check-in tools.'],
 ]
 
 export default function FAQ() {
   return (
-    <section id="faq" className="py-24">
+    <section id="faq" className="bg-ivory py-24">
       <div className="mx-auto max-w-3xl px-5">
         <Reveal className="text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-golddeep">FAQ</p>
-          <h2 className="mt-3 font-display text-4xl font-semibold tracking-tight md:text-5xl">
-            asked questions, frequently
-          </h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold">FAQ</p>
+          <h2 className="mt-3 font-display text-4xl font-medium text-forest md:text-5xl">Questions, answered.</h2>
         </Reveal>
-
-        <Reveal stagger className="mt-10 space-y-3">
-          {FAQS.map((item) => (
-            <details key={item.q} className="group rounded-2xl border border-ink/10 bg-cream px-5 open:border-gold/50 open:bg-blush/50">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium">
-                {item.q}
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-4 w-4 shrink-0 text-golddeep transition-transform duration-300 group-open:rotate-45"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                >
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
+        <Reveal className="mt-10 divide-y divide-line rounded-2xl border border-line bg-warm">
+          {FAQS.map(([q, a]) => (
+            <details key={q} className="group p-5">
+              <summary className="flex cursor-pointer items-center justify-between gap-4 font-semibold text-forest">
+                {q}
+                <span className="text-xl text-gold transition group-open:rotate-45" aria-hidden="true">+</span>
               </summary>
-              <p className="pb-5 text-sm leading-relaxed text-bark">{item.a}</p>
+              <p className="mt-3 text-sm leading-relaxed text-forest/75">{a}</p>
             </details>
           ))}
         </Reveal>
