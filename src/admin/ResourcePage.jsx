@@ -75,7 +75,11 @@ export default function ResourcePage({ table, title, subtitle, pk = 'id', column
       {editing && (
         <Modal title={editing.row ? `Edit ${title.toLowerCase()}` : createLabel} onClose={() => setEditing(null)} wide>
           <form onSubmit={save} className="space-y-4">
-            {fields.filter((f) => !(editing.row && f.createOnly)).map((f) => <FormField key={f.name} f={f} value={editing.form[f.name]} onChange={(v) => setEditing((s) => ({ ...s, form: { ...s.form, [f.name]: v } }))} />)}
+            {fields.filter((f) => !(editing.row && f.createOnly)).map((f) => {
+              const setField = (v) => setEditing((s) => ({ ...s, form: { ...s.form, [f.name]: v } }))
+              const setOther = (name, v) => setEditing((s) => ({ ...s, form: { ...s.form, [name]: v } }))
+              return <div key={f.name}><FormField f={f} value={editing.form[f.name]} onChange={setField} />{f.below?.(editing.form, setOther, editing.row)}</div>
+            })}
             <div className="flex justify-end gap-2 pt-2"><Btn variant="ghost" onClick={() => setEditing(null)}>Cancel</Btn><button type="submit" disabled={saving} className="rounded-md bg-forest px-3.5 py-2 text-sm font-semibold text-warm hover:bg-deep disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button></div>
           </form>
         </Modal>
