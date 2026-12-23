@@ -1,15 +1,19 @@
 import { Link } from 'react-router-dom'
+import { Backdrop, Ornament } from '@/components/invitation/TemplateArt'
 
-/** CSS-rendered invitation preview for one template style. */
-export function TemplatePreview({ t }) {
+/** Illustrated preview of one template: full backdrop artwork plus sample invitation text. */
+export function TemplatePreview({ t, theme }) {
+  const bg = theme?.bg || t.bg, ink = theme?.ink || t.ink, accent = theme?.accent || t.accent
   const family = t.font === 'sans' ? 'font-sans' : 'font-display'
   return (
-    <div className="flex aspect-[3/4] flex-col items-center justify-center rounded-xl border border-line px-4 text-center" style={{ background: t.bg, color: t.ink }}>
-      <span className="mb-3 block h-px w-10" style={{ background: t.accent }} />
-      <p className="text-[0.55rem] font-semibold uppercase tracking-[0.3em]" style={{ color: t.accent }}>The Wedding of</p>
-      <p className={`mt-2 text-3xl leading-none ${family} ${t.font === 'italic' ? 'italic' : ''} ${t.font === 'bold' ? 'font-bold uppercase tracking-tight text-2xl' : 'font-medium'}`}>Olivia<br />&amp; James</p>
-      <span className="my-3 block h-px w-10" style={{ background: t.accent }} />
+    <div className="relative isolate flex aspect-[3/4] flex-col items-center justify-center overflow-hidden rounded-xl border border-line px-4 text-center" style={{ background: bg, color: ink }}>
+      <Backdrop id={t.id} bg={bg} ink={ink} accent={accent} className="-z-10" portraitOnly />
+      <Ornament id={t.id} accent={accent} className="!w-24" />
+      <p className="mt-3 text-[0.5rem] font-semibold uppercase tracking-[0.3em]" style={{ color: accent }}>The Wedding of</p>
+      <p className={`mt-2 text-3xl leading-none ${family} ${t.font === 'italic' ? 'italic' : ''} ${t.font === 'bold' ? 'text-2xl font-bold uppercase tracking-tight' : 'font-medium'}`}>Olivia<br />&amp; James</p>
+      <Ornament id={t.id} accent={accent} className="my-3 !w-24" />
       <p className="text-[0.6rem] tracking-widest">MAY 2, 2027</p>
+      <span className="mt-3 rounded-full px-3 py-1 text-[0.5rem] font-semibold uppercase tracking-widest" style={{ background: accent, color: bg }}>RSVP</span>
     </div>
   )
 }

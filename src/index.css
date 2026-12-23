@@ -66,3 +66,29 @@ body {
 details summary::-webkit-details-marker {
   display: none;
 }
+
+/* ---- Invitation animations (respect reduced motion) ---- */
+@keyframes ea-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes ea-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ea-kenburns { from { transform: scale(1.02); } to { transform: scale(1.14) translate(-1.5%, -1%); } }
+@keyframes ea-bob { 0%, 100% { transform: translateY(0); opacity: .9; } 50% { transform: translateY(8px); opacity: .5; } }
+@keyframes ea-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+@keyframes ea-fall { from { transform: translate3d(0, -12%, 0) rotate(0deg) scale(var(--s, 1)); opacity: 0; } 10% { opacity: .75; } 90% { opacity: .75; } to { transform: translate3d(40px, 112%, 0) rotate(300deg) scale(var(--s, 1)); opacity: 0; } }
+@keyframes ea-twinkle { 0%, 100% { transform: scale(0); opacity: 0; } 50% { transform: scale(var(--s, 1)); opacity: .9; } }
+.ea-rise { opacity: 0; animation: ea-rise 1s cubic-bezier(.2, .7, .2, 1) forwards; animation-delay: var(--d, 0s); }
+.ea-fade { opacity: 0; animation: ea-fade 1.4s ease forwards; animation-delay: var(--d, 0s); }
+.ea-kenburns { animation: ea-kenburns 26s ease-in-out infinite alternate; transform-origin: center; }
+.ea-bob { animation: ea-bob 2.2s ease-in-out infinite; }
+.ea-pulse { animation: ea-pulse 2.4s ease-in-out infinite; }
+.ea-reveal { opacity: 0; transform: translateY(28px); transition: opacity .9s ease, transform .9s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--d, 0s); }
+.ea-reveal.ea-in { opacity: 1; transform: none; }
+.ea-drift { position: absolute; top: 0; width: 12px; height: 12px; opacity: 0; animation: ea-fall linear infinite; }
+.ea-drift-petal { border-radius: 80% 0 80% 0; }
+.ea-drift-spark { width: 10px; height: 10px; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation-name: ea-twinkle; animation-timing-function: ease-in-out; top: auto; }
+.ea-drift-spark:nth-child(3n) { top: 18%; } .ea-drift-spark:nth-child(3n + 1) { top: 52%; } .ea-drift-spark:nth-child(3n + 2) { top: 78%; }
+@media (prefers-reduced-motion: reduce) {
+  .ea-rise, .ea-fade { animation: none; opacity: 1; }
+  .ea-kenburns, .ea-bob, .ea-pulse, .ea-drift { animation: none; }
+  .ea-drift { display: none; }
+  .ea-reveal { opacity: 1; transform: none; transition: none; }
+}

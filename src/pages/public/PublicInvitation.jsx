@@ -8,5 +8,5 @@ export default function PublicInvitation() {
   const { loading, data, error } = usePublicWedding(slug)
   if (loading) return <Spin />
   if (!data) return <Unavailable error={error} />
-  return <Page title={`${data.couple_name} · Wedding invitation`}><div className="mx-auto max-w-xl shadow-xl"><InvitationView data={{ ...data, gallery: data.gallery }} mediaUrl={mediaUrl} /></div></Page>
+  return <Page title={`${data.couple_name} · Wedding invitation`}><InvitationView data={{ ...data, gallery: data.gallery }} mediaUrl={mediaUrl} /></Page>
 }
