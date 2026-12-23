@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Backdrop, Drift, DriedSprig, Emblem, MonogramMark, Names, Ornament, Polaroid, initialsOf, onColor } from '@/components/invitation/TemplateArt'
 import { TEMPLATES } from '@/data/templates'
 
@@ -26,14 +27,127 @@ function Reveal({ on = true, delay = 0, className = '', children }) {
   return <div ref={ref} className={`${on ? 'ea-reveal' : ''} ${shown || !on ? 'ea-in' : ''} ${className}`} style={{ '--d': `${delay}s` }}>{children}</div>
 }
 
-function Section({ title, children, full, accent, id, anim, delay }) {
+const HEX = /^#[0-9a-f]{6}$/i
+const validHex = (v) => (HEX.test(String(v)) ? String(v) : null)
+const parseDay = (d) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d ?? ''))) return null; const x = new Date(`${d}T00:00:00`); return Number.isNaN(x.getTime()) ? null : x }
+const fmtTime = (t) => { if (!/^\d{2}:\d{2}$/.test(String(t ?? ''))) return null; const x = new Date(`1970-01-01T${t}:00`); return Number.isNaN(x.getTime()) ? null : format(x, 'h:mm a') }
+const mapQuery = (ev) => [ev.venue, ev.address].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ')
+/** Keyless Google Maps embed + directions link (no API key is stored or exposed). */
+const mapEmbed = (q) => `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed`
+const mapDirections = (q) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`
+const hairline = { borderColor: 'color-mix(in srgb, currentColor 16%, transparent)' }
+
+function useDebounced(value, ms) {
+  const [v, setV] = useState(value)
+  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t) }, [value, ms])
+  return v
+}
+
+/** Section title: small caps + ornament, or a solid banner bar for banner templates. */
+function Heading({ title, accent, id, banner }) {
+  if (banner) return <h2 className="rounded-md px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.3em] @3xl:text-sm" style={{ background: accent, color: onColor(accent) }}>{title}</h2>
+  return <><h2 className="text-[0.65rem] font-semibold uppercase tracking-[0.35em] @3xl:text-xs" style={{ color: accent }}>{title}</h2><Ornament id={id} accent={accent} className="mt-3 opacity-80" /></>
+}
+
+function Section({ title, children, full, accent, id, anim, delay, banner }) {
   return (
     <Reveal on={anim} delay={delay} className={full ? '@3xl:basis-full' : '@3xl:basis-[calc(50%-0.75rem)] @5xl:basis-[calc(33.333%-1rem)]'}>
-      <section className="h-full py-8 text-center @3xl:rounded-2xl @3xl:border @3xl:px-8 @3xl:py-10" style={{ borderColor: 'color-mix(in srgb, currentColor 16%, transparent)' }}>
-        <h2 className="text-[0.65rem] font-semibold uppercase tracking-[0.35em] @3xl:text-xs" style={{ color: accent }}>{title}</h2>
-        <Ornament id={id} accent={accent} className="mt-3 opacity-80" />
+      <section className={`h-full py-8 text-center @3xl:rounded-2xl @3xl:border @3xl:px-8 @3xl:py-10 `} style={hairline}>
+        <Heading title={title} accent={accent} id={id} banner={banner} />
         <div className={`mx-auto mt-4 text-sm leading-relaxed @3xl:text-base ${full ? 'max-w-md @3xl:max-w-3xl @3xl:text-lg' : 'max-w-md'}`}>{children}</div>
       </section>
+    </Reveal>
+  )
+}
+
+/** One venue: name, address, time, date block, embedded Google map and a directions link. */
+function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single }) {
+  const day = parseDay(ev.date) ?? parseDay(fallbackDate)
+  const time = fmtTime(ev.time)
+  const q = mapQuery(ev)
+  const link = safeUrl(ev.map_url) ?? (q ? mapDirections(q) : null)
+  const embedQ = useDebounced(q, 700)
+  return (
+    <Reveal on={anim} delay={delay} className={single ? '@3xl:basis-[min(100%,42rem)]' : '@3xl:basis-[calc(50%-0.75rem)]'}>
+      <section className="flex h-full flex-col rounded-2xl border px-5 py-7 text-center @3xl:px-8 @3xl:py-9" style={hairline}>
+        <Heading title={ev.title || 'Venue'} accent={accent} id={id} banner={banner} />
+        {ev.venue && <p className="mt-5 font-display text-2xl leading-tight @3xl:text-3xl">{ev.venue}</p>}
+        {ev.address && <p className="mt-1 text-sm opacity-75 @3xl:text-base">{ev.address}</p>}
+        {time && <p className="mt-3 text-xs font-medium uppercase tracking-[0.25em] opacity-70 @3xl:text-sm">At {time}</p>}
+        {day && <>
+          <div className="mt-4 flex items-center justify-center gap-4 text-xs uppercase tracking-[0.18em] @3xl:text-sm"><span className="opacity-75">{format(day, 'EEEE')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="font-display text-4xl normal-case tracking-normal @3xl:text-5xl">{format(day, 'd')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="opacity-75">{format(day, 'MMMM')}</span></div>
+          <p className="mt-1 text-sm opacity-70">{format(day, 'yyyy')}</p></>}
+        <div className="mt-auto pt-6">
+          {embedQ && <div className="overflow-hidden rounded-xl border" style={hairline}><iframe title={`Map of ${ev.venue || ev.title || 'the venue'}`} src={mapEmbed(embedQ)} loading="lazy" referrerPolicy="no-referrer" className="block h-60 w-full border-0 @3xl:h-72" /></div>}
+          {link && <a href={link} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block rounded-full border px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] transition hover:opacity-80 @3xl:text-sm" style={{ borderColor: accent, color: accent }}>Get directions</a>}
+        </div>
+      </section>
+    </Reveal>
+  )
+}
+
+/** Vertical timeline from "time | event" lines (lines without a time still show). */
+function Timeline({ items, accent }) {
+  return (
+    <ol className="mx-auto max-w-xl text-left">
+      {items.map((l, i) => {
+        const [t, ...r] = String(l).split('|'); const hasT = r.length > 0; const text = hasT ? r.join('|').trim() : String(l)
+        const last = i === items.length - 1
+        return (
+          <li key={i} className="grid grid-cols-[5.25rem_1fr] gap-x-4 @3xl:grid-cols-[7rem_1fr]">
+            <span className="pt-px text-right text-sm font-semibold tabular-nums @3xl:text-base" style={{ color: accent }}>{hasT ? t.trim() : ''}</span>
+            <div className={`relative border-l pl-5 @3xl:pl-7 ${last ? '' : 'pb-6 @3xl:pb-8'}`} style={{ borderColor: last ? 'transparent' : `color-mix(in srgb, ${accent} 45%, transparent)` }}>
+              <span className="absolute -left-[5.5px] top-[0.45rem] h-2.5 w-2.5 rounded-full" style={{ background: accent, boxShadow: `0 0 0 4px color-mix(in srgb, ${accent} 20%, transparent)` }} />
+              <p className="text-sm leading-relaxed @3xl:text-base">{text}</p>
+            </div>
+          </li>)
+      })}
+    </ol>
+  )
+}
+
+/** Dress code: the label plus round colour swatches. */
+function Palette({ label, colors }) {
+  return (
+    <div>
+      {label && <p className="font-display text-xl @3xl:text-2xl">{label}</p>}
+      {colors.length > 0 && <ul className={`flex flex-wrap items-center justify-center gap-3 @3xl:gap-4 ${label ? 'mt-4' : ''}`} aria-label="Dress code colors">{colors.map((h, i) => <li key={`${h}${i}`}><span className="block h-12 w-12 rounded-full shadow-sm @3xl:h-14 @3xl:w-14" style={{ background: h, border: '2px solid rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.12), 0 4px 10px -4px rgba(0,0,0,0.3)' }} role="img" aria-label={`Color ${h}`} title={h} /></li>)}</ul>}
+    </div>
+  )
+}
+
+/** Photo grid; tapping a photo opens a lightbox (arrow keys / Esc). The first photo is featured when that fills the grid exactly (5, 9, 13… photos). */
+function Gallery({ photos, mediaUrl, accent, gold, id, anim, banner, preview }) {
+  const [open, setOpen] = useState(null)
+  const n = photos.length
+  useEffect(() => {
+    if (open === null) return
+    const k = (e) => { if (e.key === 'Escape') setOpen(null); else if (e.key === 'ArrowRight') setOpen((i) => (i + 1) % n); else if (e.key === 'ArrowLeft') setOpen((i) => (i - 1 + n) % n) }
+    document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k)
+  }, [open, n])
+  return (
+    <Reveal on={anim} className="@3xl:basis-full">
+      <section className="py-8 text-center @3xl:py-12">
+        <Heading title="Photo Gallery" accent={accent} id={id} banner={banner} />
+        <div className="mt-5 grid grid-flow-dense grid-cols-2 gap-2 @3xl:grid-cols-4 @3xl:gap-4">
+          {photos.map((p, i) => {
+            const big = n % 4 === 1 && n >= 5 && i === 0
+            const img = <img src={mediaUrl(p)} alt={`Wedding photo ${i + 1} of ${n}`} loading="lazy" className={`w-full object-cover transition duration-700 group-hover:scale-110 ${big ? 'h-full min-h-full' : 'aspect-square'}`} />
+            return <Reveal key={p} on={anim} delay={(i % 4) * 0.08} className={big ? 'col-span-2 row-span-2' : ''}>
+              {preview ? <div className="group h-full overflow-hidden rounded-xl">{img}</div> : <button type="button" onClick={() => setOpen(i)} aria-label={`Enlarge photo ${i + 1}`} className="group block h-full w-full overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2" style={{ '--tw-ring-color': accent }}>{img}</button>}
+            </Reveal>
+          })}
+        </div>
+      </section>
+      {open !== null && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => setOpen(null)}>
+          <img src={mediaUrl(photos[open])} alt={`Wedding photo ${open + 1} of ${n}`} className="max-h-[88vh] max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+          <button type="button" autoFocus onClick={() => setOpen(null)} aria-label="Close photo viewer" className="absolute right-4 top-4 rounded-full bg-white/15 px-3.5 py-1.5 text-xl text-white hover:bg-white/25">×</button>
+          {n > 1 && <>
+            <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((open - 1 + n) % n) }} aria-label="Previous photo" className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/15 px-3.5 py-2 text-2xl text-white hover:bg-white/25">‹</button>
+            <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((open + 1) % n) }} aria-label="Next photo" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/15 px-3.5 py-2 text-2xl text-white hover:bg-white/25">›</button>
+            <p className="absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-white/80" style={{ color: gold }}>{open + 1} / {n}</p></>}
+        </div>, document.body)}
     </Reveal>
   )
 }
@@ -79,7 +193,7 @@ function MusicButton({ playing, onClick, title, bg, accent }) {
 }
 
 /** Live countdown to the wedding day. */
-function Countdown({ date, accent, id, anim }) {
+function Countdown({ date, accent, id, anim, banner }) {
   const target = new Date(`${date}T00:00:00`).getTime()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
@@ -87,7 +201,7 @@ function Countdown({ date, accent, id, anim }) {
   if (!(left > 0)) return null
   const parts = [['Days', Math.floor(left / 864e5)], ['Hours', Math.floor(left / 36e5) % 24], ['Minutes', Math.floor(left / 6e4) % 60], ['Seconds', Math.floor(left / 1e3) % 60]]
   return (
-    <Section title="Countdown" full accent={accent} id={id} anim={anim}>
+    <Section title="Countdown" full accent={accent} id={id} anim={anim} banner={banner}>
       <div className="mx-auto flex max-w-md justify-center gap-3 @3xl:max-w-xl @3xl:gap-6">
         {parts.map(([l, v]) => <div key={l} className="min-w-[3.6rem] flex-1"><p className="font-display text-3xl tabular-nums @3xl:text-5xl">{String(v).padStart(2, '0')}</p><p className="mt-1 text-[0.6rem] uppercase tracking-[0.25em] opacity-70 @3xl:text-xs">{l}</p></div>)}
       </div>
@@ -148,7 +262,12 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const [opened, setOpened] = useState(false)
   const music = useMusic(musicSrc, !preview && !coverOn)
   const overlay = Math.min(80, Math.max(0, Number(c.hero_overlay ?? 38))) / 100
-  const map = safeUrl(c.map_url) ?? (data.venue ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.venue)}` : null)
+  const banner = base.banner === true
+  const palette = lines(c.palette).map(validHex).filter(Boolean).slice(0, 6)
+  const rawEvents = (Array.isArray(c.events) ? c.events : []).filter((e) => e && typeof e === 'object' && (e.venue || e.address || e.title)).slice(0, 4)
+  // Older invitations only had a venue name and a map link: show them as one venue card.
+  const events = rawEvents.length ? rawEvents : (data.venue || c.map_url) ? [{ title: 'Location', venue: data.venue, map_url: c.map_url }] : []
+  const sec = { accent, id: art, anim, banner }
   const heroInk = heroImg ? '#FFFEFA' : ink, heroAccent = heroImg ? '#E9D5A6' : gold
   const btnBg = heroImg ? '#FFFEFA' : base.btn === 'outline' ? 'transparent' : accent
   const btnFg = heroImg ? '#0B261F' : base.btn === 'outline' ? ink : onColor(accent)
@@ -182,16 +301,16 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
         </header>
         <div className="mx-auto w-full max-w-[1440px] px-6 pb-6 pt-6 @3xl:px-12 @5xl:px-16">
           <div className="@3xl:flex @3xl:flex-wrap @3xl:justify-center @3xl:gap-6">
-            {showCountdown && <Countdown date={data.wedding_date} accent={accent} id={art} anim={anim} />}
-            {c.story && <Section title="Our Story" full accent={accent} id={art} anim={anim}><p className="whitespace-pre-line">{c.story}</p></Section>}
-            {lines(c.schedule).length > 0 && <Section title="Schedule" accent={accent} id={art} anim={anim} delay={0.05}><ul className="space-y-1.5">{lines(c.schedule).map((l, i) => { const [t, ...r] = l.split('|'); return <li key={i}>{r.length ? <><b>{t.trim()}</b> — {r.join('|').trim()}</> : l}</li> })}</ul></Section>}
-            {lines(c.entourage).length > 0 && <Section title="Our Entourage" accent={accent} id={art} anim={anim} delay={0.12}><ul className="space-y-1">{lines(c.entourage).map((l, i) => <li key={i}>{l}</li>)}</ul></Section>}
-            {map && <Section title="Location" accent={accent} id={art} anim={anim} delay={0.19}><p>{data.venue}</p><a href={map} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block underline" style={{ color: accent }}>Open in Maps</a></Section>}
-            {c.dress_code && <Section title="Dress Code" accent={accent} id={art} anim={anim}><p>{c.dress_code}</p></Section>}
-            {c.gift_info && <Section title="Gifts" accent={accent} id={art} anim={anim} delay={0.08}><p className="whitespace-pre-line">{c.gift_info}</p></Section>}
+            {showCountdown && <Countdown date={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} />}
+            {c.story && <Section title="Our Story" full {...sec}><p className="whitespace-pre-line">{c.story}</p></Section>}
+            {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} ev={ev} fallbackDate={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
+            {gallery.length > 0 && mediaUrl && <Gallery photos={gallery} mediaUrl={mediaUrl} accent={accent} gold={gold} id={art} anim={anim} banner={banner} preview={preview} />}
+            {lines(c.schedule).length > 0 && <Section title="Wedding Day Timeline" full {...sec} delay={0.05}><Timeline items={lines(c.schedule)} accent={accent} /></Section>}
+            {(c.dress_code || palette.length > 0) && <Section title="Dress Code" {...sec}><Palette label={c.dress_code} colors={palette} /></Section>}
+            {lines(c.entourage).length > 0 && <Section title="Our Entourage" {...sec} delay={0.12}><ul className="space-y-1">{lines(c.entourage).map((l, i) => <li key={i}>{l}</li>)}</ul></Section>}
+            {c.gift_info && <Section title="Gifts" {...sec} delay={0.08}><p className="whitespace-pre-line">{c.gift_info}</p></Section>}
+            {(data.guestbook || data.photos) && !preview && <Section title="Memories" full {...sec}><Link to={`/w/${data.slug}/memories`} className="underline" style={{ color: accent }}>{data.guestbook ? 'Sign our guestbook' : 'Share your photos'}</Link></Section>}
           </div>
-          {gallery.length > 0 && mediaUrl && <section className="py-8 text-center @3xl:py-12"><Reveal on={anim}><h2 className="text-[0.65rem] font-semibold uppercase tracking-[0.35em] @3xl:text-xs" style={{ color: accent }}>Gallery</h2><Ornament id={art} accent={gold} className="mt-3 opacity-80" /></Reveal><div className="mt-5 flex flex-wrap justify-center gap-2 @3xl:gap-4">{gallery.map((p, i) => <Reveal key={p} on={anim} delay={(i % 4) * 0.08} className="basis-[calc(50%-0.25rem)] @3xl:basis-[calc(33.333%-0.7rem)] @5xl:basis-[calc(25%-0.75rem)]"><div className="group overflow-hidden rounded-xl"><img src={mediaUrl(p)} alt="" loading="lazy" className="aspect-square w-full object-cover transition duration-700 group-hover:scale-110" /></div></Reveal>)}</div></section>}
-          {(data.guestbook || data.photos) && !preview && <Section title="Memories" full accent={accent} id={art} anim={anim}><Link to={`/w/${data.slug}/memories`} className="underline" style={{ color: accent }}>{data.guestbook ? 'Sign our guestbook' : 'Share your photos'}</Link></Section>}
         </div>
         <footer className="px-6 pb-10 pt-4 text-center @3xl:pb-14"><Ornament id={art} accent={gold} className="mb-4 opacity-70" /><p className="text-[0.65rem] uppercase tracking-[0.3em] opacity-60 @3xl:text-xs">Made with EverAfter</p></footer>
         {musicSrc && <MusicButton playing={music.playing} onClick={music.toggle} title={c.music_title} bg={bg} accent={accent} />}
