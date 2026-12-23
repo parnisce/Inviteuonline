@@ -66,10 +66,10 @@ function BrowserFrame({ url, height, stageWidth, children }) {
  *  device="mobile"  → inside a phone frame (390px-class screen).
  *  device="desktop" → inside a browser window; full-width page, content capped at 1440px (shown on a 1600px virtual screen).
  */
-export default function InvitationPreview({ data, mediaUrl, device = 'mobile', url = '', height, stageWidth = DESKTOP_W }) {
+export default function InvitationPreview({ data, mediaUrl, audioUrl, device = 'mobile', url = '', height, stageWidth = DESKTOP_W }) {
   const base = styleFor(data.template), theme = data.theme ?? {}
   const bg = theme.bg || base.bg, ink = theme.ink || base.ink
-  const view = <InvitationView data={data} mediaUrl={mediaUrl} preview />
+  const view = <InvitationView data={data} mediaUrl={mediaUrl} audioUrl={audioUrl} preview />
   if (device === 'mobile') return <PhoneFrame bg={bg} ink={ink} height={height ?? 'min(78vh, 46rem)'}>{view}</PhoneFrame>
   return <BrowserFrame url={url} height={height ?? 'min(80vh, 52rem)'} stageWidth={stageWidth}>{view}</BrowserFrame>
 }
