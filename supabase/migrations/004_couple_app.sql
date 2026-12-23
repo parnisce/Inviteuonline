@@ -242,7 +242,7 @@ create trigger guard_publish before insert or update on public.wedding_websites 
 create or replace function public.create_wedding(p_partner_one text, p_partner_two text, p_wedding_date date, p_venue text, p_style text,
   p_guests integer, p_budget numeric, p_plan_id text, p_billing text) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare uid uuid := auth.uid(); wid uuid; base text; slug text; n integer := 1; plan public.plans; cname text;
+declare uid uuid := auth.uid(); wid uuid; base text; v_slug text; n integer := 1; plan public.plans; cname text;
 begin
   if uid is null or not public.account_active() then raise exception 'not_allowed' using errcode = '42501'; end if;
   if exists (select 1 from public.wedding_members where user_id = uid and role = 'owner') then raise exception 'workspace_exists'; end if;
@@ -253,10 +253,10 @@ begin
   cname := trim(p_partner_one) || ' & ' || trim(p_partner_two);
   base := trim(both '-' from lower(regexp_replace(trim(p_partner_one) || '-and-' || trim(p_partner_two), '[^a-zA-Z0-9]+', '-', 'g')));
   if length(base) < 3 then base := 'wedding'; end if;
-  slug := left(base, 50);
-  while exists (select 1 from public.weddings where weddings.slug = slug) loop n := n + 1; slug := left(base, 50) || '-' || n; end loop;
+  v_slug := left(base, 50);
+  while exists (select 1 from public.weddings w0 where w0.slug = v_slug) loop n := n + 1; v_slug := left(base, 50) || '-' || n; end loop;
   insert into public.weddings (owner_id, couple_name, partner_one, partner_two, wedding_date, venue, wedding_style, estimated_guests, total_budget, slug)
-  values (uid, cname, trim(p_partner_one), trim(p_partner_two), p_wedding_date, nullif(trim(p_venue), ''), p_style, p_guests, greatest(coalesce(p_budget, 0), 0), slug) returning id into wid;
+  values (uid, cname, trim(p_partner_one), trim(p_partner_two), p_wedding_date, nullif(trim(p_venue), ''), p_style, p_guests, greatest(coalesce(p_budget, 0), 0), v_slug) returning id into wid;
   insert into public.wedding_members (wedding_id, user_id, role) values (wid, uid, 'owner');
   insert into public.subscriptions (user_id, wedding_id, plan_id, status, billing_period, trial_ends_at)
   values (uid, wid, plan.id, 'trialing', p_billing, now() + make_interval(days => plan.trial_days))
