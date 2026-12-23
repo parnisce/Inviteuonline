@@ -3,6 +3,8 @@ import { supabase } from '@/lib/supabase'
 import useAsync, { unwrap } from '@/admin/useAsync'
 import { Badge, Btn, Card, ErrorBox, FormField, Loading, PageHeader, useToast } from '@/admin/ui'
 import InvitationPreview from '@/components/InvitationPreview'
+import { styleFor } from '@/components/InvitationView'
+import { TemplatePreview } from '@/components/landing/TemplateCard'
 import { TEMPLATES } from '@/data/templates'
 import { useWedding } from '../WeddingContext'
 import { friendlyDbError, mediaUrl, publicUrl } from '../lib'
@@ -22,23 +24,40 @@ export default function Invitations() {
   const [full, setFull] = useState(false)
   useEffect(() => { if (!full) return; const k = (e) => e.key === 'Escape' && setFull(false); document.addEventListener('keydown', k); const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.removeEventListener('keydown', k); document.body.style.overflow = o } }, [full])
   const [busy, setBusy] = useState(false)
+  const [heroBusy, setHeroBusy] = useState(false)
   useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (data && !draft) setDraft({ template: data.site.template, theme: data.site.theme ?? {}, content: { headline: '', tagline: '', story: '', map_url: '', dress_code: '', gift_info: '', ...data.site.content, scheduleText: lines(data.site.content?.schedule), entourageText: lines(data.site.content?.entourage) } })
+    if (data && !draft) setDraft({ template: data.site.template, theme: data.site.theme ?? {}, content: { headline: '', tagline: '', story: '', map_url: '', dress_code: '', gift_info: '', hero_image: '', hero_overlay: 38, animations: true, ...data.site.content, scheduleText: lines(data.site.content?.schedule), entourageText: lines(data.site.content?.entourage) } })
   }, [data, draft])
-  const templates = useMemo(() => (data?.tpl?.length ? data.tpl.map((t) => ({ id: t.slug, name: t.name, premium: t.is_premium })) : TEMPLATES.map((t) => ({ id: t.id, name: t.name, premium: false }))), [data])
+  const templates = useMemo(() => (data?.tpl?.length ? data.tpl.map((t) => ({ id: t.slug, name: t.name, premium: t.is_premium, t: styleFor(t.slug) })) : TEMPLATES.map((t) => ({ id: t.id, name: t.name, premium: false, t }))), [data])
   if (loading || !draft) return error ? <ErrorBox error={error} onRetry={reload} /> : <Loading />
   const set = (k) => (v) => setDraft((d) => ({ ...d, content: { ...d.content, [k]: v } }))
   const theme = (k) => (v) => setDraft((d) => ({ ...d, theme: { ...d.theme, [k]: v } }))
   const content = () => { const { scheduleText, entourageText, ...rest } = draft.content; return { ...rest, schedule: toArr(scheduleText), entourage: toArr(entourageText) } }
-  const save = async () => {
+  const savedHero = data.site.content?.hero_image || ''
+  const dropFile = (p) => { if (p) supabase.storage.from('wedding-media').remove([p]) }
+  const setHero = async (file) => {
+    if (!file) return
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1048576) { toast('Use a JPG, PNG or WebP photo under 8 MB.', 'error'); return }
+    setHeroBusy(true)
+    const path = `${w.id}/hero/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, '_')}`
+    const { error: up } = await supabase.storage.from('wedding-media').upload(path, file, { contentType: file.type })
+    setHeroBusy(false)
+    if (up) { toast(friendlyDbError(up), 'error'); return }
+    const prev = draft.content.hero_image
+    if (prev && prev !== savedHero) dropFile(prev) // an unsaved earlier upload is no longer needed
+    set('hero_image')(path); toast('Photo added — press Save to keep it.')
+  }
+  const clearHero = () => { const prev = draft.content.hero_image; if (prev && prev !== savedHero) dropFile(prev); set('hero_image')('') }
+  const afterSave = () => { if (savedHero && savedHero !== draft.content.hero_image) dropFile(savedHero) }
+    const save = async () => {
     setBusy(true)
     const { error: e } = await supabase.from('wedding_websites').update({ template: draft.template, theme: draft.theme, content: content() }).eq('wedding_id', w.id)
-    setBusy(false); if (e) toast(friendlyDbError(e), 'error'); else { toast('Invitation saved.'); reload() }
+    setBusy(false); if (e) toast(friendlyDbError(e), 'error'); else { toast('Invitation saved.'); afterSave(); reload() }
   }
   const publish = async (v) => {
     setBusy(true)
     const { error: e } = await supabase.from('wedding_websites').update({ is_published: v, template: draft.template, theme: draft.theme, content: content() }).eq('wedding_id', w.id)
-    setBusy(false); if (e) toast(friendlyDbError(e), 'error'); else { toast(v ? 'Published — your invitation is live.' : 'Unpublished.'); reload() }
+    setBusy(false); if (e) toast(friendlyDbError(e), 'error'); else { toast(v ? 'Published — your invitation is live.' : 'Unpublished.'); afterSave(); reload() }
   }
   const addPhotos = async (files) => {
     for (const file of Array.from(files).slice(0, 12)) {
@@ -62,8 +81,18 @@ export default function Invitations() {
       {!can('invitation') && writable && <p className="mb-4 rounded-md border border-gold/50 bg-gold/15 px-4 py-3 text-sm text-forest">Publishing digital invitations is part of the Pro and Premium plans. You can design now; publish after upgrading.</p>}
       <div className={`grid gap-6 ${device === 'mobile' ? 'xl:grid-cols-[minmax(0,26rem)_1fr]' : ''}`}>
         <div className={device === 'mobile' ? 'space-y-4' : 'grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3'}>
-          <Card title="Template"><div className="grid grid-cols-2 gap-2">{templates.map((t) => { const locked = t.premium && !can('premium_templates'); return (
-            <button key={t.id} type="button" disabled={locked || ro} aria-pressed={draft.template === t.id} onClick={() => setDraft((d) => ({ ...d, template: t.id }))} className={`rounded-md border px-3 py-2.5 text-left text-sm font-semibold disabled:opacity-50 ${draft.template === t.id ? 'border-forest bg-sage/60' : 'border-line hover:border-forest'}`}>{t.name}{locked && <span className="block text-[0.65rem] font-normal text-forest/60">Premium plan</span>}</button>) })}</div></Card>
+          <Card title="Template"><div className="grid grid-cols-2 gap-3">{templates.map((t) => { const locked = t.premium && !can('premium_templates'); return (
+            <button key={t.id} type="button" disabled={locked || ro} aria-pressed={draft.template === t.id} onClick={() => setDraft((d) => ({ ...d, template: t.id }))} className={`rounded-xl border-2 p-1.5 text-left text-sm font-semibold transition disabled:opacity-50 ${draft.template === t.id ? 'border-forest bg-sage/60' : 'border-transparent hover:border-line'}`}>
+              <div className="pointer-events-none"><TemplatePreview t={t.t} /></div>
+              <span className="mt-1.5 block px-1">{t.name}{locked && <span className="block text-[0.65rem] font-normal text-forest/60">Premium plan</span>}</span></button>) })}</div></Card>
+          <Card title="Hero photo & motion"><div className="space-y-3">
+            <p className="text-xs text-forest/70">Your photo becomes the full-width background of the top of your invitation. Landscape photos work best (JPG, PNG or WebP, up to 8 MB).</p>
+            {draft.content.hero_image ? <div className="relative overflow-hidden rounded-lg border border-line"><img src={mediaUrl(draft.content.hero_image)} alt="Your hero photo" className="aspect-[16/9] w-full object-cover" /><div className="absolute inset-0" style={{ background: `rgba(11,38,31,${(draft.content.hero_overlay ?? 38) / 100})` }} /></div> : <div className="flex aspect-[16/9] items-center justify-center rounded-lg border border-dashed border-line bg-ivory text-xs text-forest/60">Using the {styleFor(draft.template).name} artwork — upload a photo to replace it</div>}
+            {!can('invitation') ? <p className="text-sm text-forest/65">Photo uploads come with the Pro plan.</p> : <div className="flex flex-wrap items-center gap-2">
+              <label className={`inline-flex cursor-pointer items-center rounded-md bg-forest px-3 py-2 text-sm font-semibold text-warm hover:bg-deep ${ro || heroBusy ? 'pointer-events-none opacity-60' : ''}`}>{heroBusy ? 'Uploading…' : draft.content.hero_image ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={ro || heroBusy} aria-label="Upload hero photo" onChange={(e) => { setHero(e.target.files?.[0]); e.target.value = '' }} /></label>
+              {draft.content.hero_image && <Btn variant="ghost" className="!py-2 text-xs" disabled={ro} onClick={clearHero}>Remove photo</Btn>}</div>}
+            {draft.content.hero_image && <label className="block text-xs font-medium text-forest">Photo darkness: {draft.content.hero_overlay ?? 38}%<input type="range" min="0" max="80" step="2" value={draft.content.hero_overlay ?? 38} onChange={(e) => set('hero_overlay')(Number(e.target.value))} className="mt-1 w-full accent-forest" /></label>}
+            <label className="flex items-center gap-2 text-sm font-medium text-forest"><input type="checkbox" checked={draft.content.animations !== false} onChange={(e) => set('animations')(e.target.checked)} className="h-4 w-4 accent-forest" />Animate my invitation (entrance, scroll and photo motion)</label></div></Card>
           <Card title="Wording"><div className="space-y-3">
             <FormField f={{ name: 'headline', label: 'Headline (default: couple names)' }} value={draft.content.headline} onChange={set('headline')} />
             <FormField f={{ name: 'tagline', label: 'Small heading above names', help: 'e.g. “Together with their families”' }} value={draft.content.tagline} onChange={set('tagline')} />
