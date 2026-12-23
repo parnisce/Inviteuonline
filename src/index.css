@@ -2,6 +2,7 @@
 
 @theme {
   --font-display: 'Cormorant Garamond', 'Fraunces', Georgia, serif;
+  --font-script: 'Great Vibes', 'Cormorant Garamond', cursive;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* EverAfter palette. Legacy names (paper/cream/ink/bark/blush/golddeep/clay)
