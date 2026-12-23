@@ -1,9 +1,10 @@
-// Visual definitions for the six invitation styles (previews are rendered in CSS).
+// The six invitation styles. `accent` colors buttons/emphasis, `gold` colors frames, ornaments and the ampersand.
+// names: how the couple's names are set. frame/emblem/btn: structure of the title block (see TemplateArt).
 export const TEMPLATES = [
-  { id: 'floral', name: 'Floral', blurb: 'Soft blooms and a romantic script.', bg: '#F6EEE6', ink: '#5B3A3A', accent: '#C98F8F', font: 'italic' },
-  { id: 'minimalist', name: 'Minimalist', blurb: 'Quiet space and fine lines.', bg: '#FFFEFA', ink: '#102F26', accent: '#C5A15B', font: 'sans' },
-  { id: 'modern', name: 'Modern', blurb: 'Bold type, clean geometry.', bg: '#E6EDE2', ink: '#0B261F', accent: '#102F26', font: 'bold' },
-  { id: 'classic', name: 'Classic', blurb: 'Timeless serif and gold rules.', bg: '#F8F5EE', ink: '#2B2B2B', accent: '#C5A15B', font: 'serif' },
-  { id: 'luxury', name: 'Luxury', blurb: 'Deep green with champagne foil.', bg: '#0B261F', ink: '#F8F5EE', accent: '#C5A15B', font: 'serif' },
-  { id: 'botanical', name: 'Botanical', blurb: 'Leafy borders, garden-party calm.', bg: '#EEF2E8', ink: '#1F3B2F', accent: '#6E8F6A', font: 'italic' },
+  { id: 'floral', name: 'Romantic Floral', blurb: 'Watercolor peonies in a soft gold frame.', bg: '#FBF6F0', ink: '#2A2326', accent: '#C98A86', gold: '#C5A15B', font: 'italic', names: 'italic', frame: 'round', emblem: null, btn: 'solid' },
+  { id: 'minimalist', name: 'Modern Minimalist', blurb: 'Green waves, a laurel monogram, quiet type.', bg: '#FAF7F0', ink: '#173B2F', accent: '#123D2F', gold: '#C5A15B', font: 'serif', names: 'caps', frame: null, emblem: 'monogram', btn: 'solid' },
+  { id: 'modern', name: 'Elegant Modern', blurb: 'A misty mountain sunrise for your portrait.', bg: '#D9E5EE', ink: '#1F2A2E', accent: '#1F2A2E', gold: '#B98F3E', font: 'serif', names: 'serif', frame: null, emblem: null, btn: 'outline' },
+  { id: 'classic', name: 'Classic Gold', blurb: 'Ornate gold flourishes and calligraphy.', bg: '#FBF7EE', ink: '#2B2420', accent: '#B98F3E', gold: '#C5A15B', font: 'script', names: 'script', frame: 'double', emblem: 'fleur', btn: 'solid' },
+  { id: 'luxury', name: 'Luxury Dark', blurb: 'Green marble veined with gold, under an arch.', bg: '#0B261F', ink: '#F8F5EE', accent: '#D4B26A', gold: '#D4B26A', font: 'serif', names: 'caps', frame: 'arch', emblem: 'rings', btn: 'solid' },
+  { id: 'botanical', name: 'Botanical Garden', blurb: 'Hand-painted leaves wrapped around an arch.', bg: '#F3F5EC', ink: '#1F4D38', accent: '#5E8A5A', gold: '#C5A15B', font: 'script', names: 'script', frame: 'oval', emblem: null, btn: 'solid' },
 ]

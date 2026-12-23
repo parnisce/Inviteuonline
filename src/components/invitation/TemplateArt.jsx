@@ -1,94 +1,262 @@
-// Illustrated artwork for each invitation template. Everything is drawn in SVG and recolored from the
-// template (or the couple's custom colors), so a template looks complete even before a photo is uploaded.
-const GOLD = '#C5A15B'
+import { useId } from 'react'
 
-const Leaf = ({ x, y, r = 0, s = 1, fill, op = 1 }) => <path transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} d="M0 0C22 -34 66 -44 100 -32C78 -4 34 12 0 0Z" fill={fill} fillOpacity={op} />
-const Bloom = ({ x, y, r = 60, n = 8, fill, center = GOLD, op = 1 }) => (
-  <g transform={`translate(${x} ${y})`} opacity={op}>
-    {Array.from({ length: n }, (_, i) => <ellipse key={i} cx="0" cy={-r * 0.56} rx={r * 0.3} ry={r * 0.56} fill={fill} fillOpacity=".8" transform={`rotate(${(i * 360) / n})`} />)}
-    {Array.from({ length: n }, (_, i) => <ellipse key={`b${i}`} cx="0" cy={-r * 0.32} rx={r * 0.18} ry={r * 0.32} fill="#fff" fillOpacity=".22" transform={`rotate(${(i * 360) / n + 180 / n})`} />)}
-    <circle r={r * 0.17} fill={center} /><circle r={r * 0.08} fill="#fff" fillOpacity=".5" />
+// Illustrated artwork for the invitation templates. Everything is SVG/CSS (no image files) and recolored from the
+// template or the couple's custom colors. Decorations are anchored to the corners of the hero and sized with
+// container-query units (cqw), so they scale with the invitation instead of the screen.
+// The parent must be `relative isolate overflow-hidden` inside an `@container`.
+
+const useUid = () => useId().replace(/:/g, '')
+const cls = (...a) => a.filter(Boolean).join(' ')
+const GREENS = ['#6F9468', '#86AB7C', '#9BBB91', '#587F57']
+
+/** A painted leaf with a midrib. */
+const Leaf = ({ x, y, r = 0, s = 1, fill, rib = 'rgba(255,255,255,.45)', op = 1 }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} opacity={op}>
+    <path d="M0 0C14-22 48-30 76-16C58 8 22 14 0 0Z" fill={fill} />
+    <path d="M2 0C24-6 50-10 72-15" stroke={rib} strokeWidth="1.2" fill="none" />
   </g>
 )
-/** A leafy stem growing from (x,y). */
-const Branch = ({ x, y, r = 0, s = 1, fill, dark, flip = false }) => (
-  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${flip ? -s : s} ${s})`}>
-    <path d="M0 0C20 -150 -10 -300 30 -460" stroke={dark} strokeWidth="3" strokeLinecap="round" fill="none" />
-    {[[10, -50, -28], [14, -50, 152], [6, -130, -22], [10, -140, 158], [8, -210, -30], [16, -230, 150], [22, -300, -34], [26, -320, 146], [30, -390, -40], [30, -420, 130]].map(([lx, ly, lr], i) => <Leaf key={i} x={lx} y={ly} r={lr} s={0.9 - i * 0.04} fill={i % 2 ? fill : dark} op={i % 2 ? 0.7 : 0.45} />)}
-  </g>
-)
 
-const ART = {
-  floral: ({ W, H, m, c }) => (<>
-    <defs><radialGradient id="fl-g" cx=".5" cy=".5" r=".8"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor={c.accent} stopOpacity=".12" /></radialGradient></defs>
-    <rect width={W} height={H} fill="url(#fl-g)" />
-    {[0, 1].map((k) => <g key={k} transform={k ? `translate(${W} ${H}) rotate(180)` : undefined}>
-      {[[0.14, 0.2, 40], [0.2, 0.11, -10], [0.1, 0.33, 75], [0.3, 0.13, 20], [0.05, 0.43, 95], [0.38, 0.06, 5]].map(([lx, ly, lr], i) => <Leaf key={i} x={lx * m} y={ly * m} r={lr} s={m / 520} fill="#8FAE88" op={0.7 - (i % 2) * 0.2} />)}
-      <Bloom x={0.05 * m} y={0.07 * m} r={0.2 * m} n={9} fill={c.accent} />
-      <Bloom x={0.27 * m} y={0.04 * m} r={0.12 * m} n={7} fill={c.accent} op={0.85} />
-      <Bloom x={0.02 * m} y={0.3 * m} r={0.11 * m} n={7} fill={c.accent} op={0.8} />
-      <Bloom x={0.17 * m} y={0.2 * m} r={0.08 * m} n={6} fill="#fff" center={c.accent} op={0.9} />
-    </g>)}
-  </>),
-  botanical: ({ W, H, m, c }) => (<>
-    <rect width={W} height={H} fill={c.accent} fillOpacity=".06" />
-    {[0, 1].map((k) => <g key={k} transform={k ? `translate(${W} 0) scale(-1 1)` : undefined}>
-      <Branch x={0.04 * W} y={H + 10} r={4} s={H / 640} fill="#8FAE88" dark={c.accent} />
-      <Branch x={0.12 * W} y={H + 30} r={-14} s={H / 900} fill="#8FAE88" dark={c.accent} />
-      <Branch x={0} y={0.18 * H} r={118} s={m / 1100} fill="#8FAE88" dark={c.accent} />
-      <Leaf x={0.02 * W} y={0.02 * H} r={40} s={m / 520} fill={c.accent} op={0.35} />
-    </g>)}
-    <g stroke={c.accent} strokeOpacity=".35" fill="none"><circle cx={W / 2} cy={H / 2} r={0.4 * m} strokeWidth="1.5" /><circle cx={W / 2} cy={H / 2} r={0.43 * m} strokeWidth="0.8" /></g>
-  </>),
-  modern: ({ W, H, m, c }) => (<>
-    <circle cx={0.82 * W} cy={0.3 * H} r={0.46 * m} fill={c.accent} fillOpacity=".14" />
-    <circle cx={0.82 * W} cy={0.3 * H} r={0.3 * m} fill={c.accent} fillOpacity=".12" />
-    <circle cx={0.1 * W} cy={0.95 * H} r={0.34 * m} fill={c.ink} fillOpacity=".08" />
-    <path d={`M0 ${0.72 * H}L${0.36 * W} ${H}H0Z`} fill={c.accent} fillOpacity=".9" />
-    <rect x={0.06 * W} y={0.08 * H} width={0.012 * m} height={0.22 * m} fill={c.accent} />
-    <g fill={c.accent} fillOpacity=".5">{Array.from({ length: 12 }, (_, i) => <circle key={i} cx={0.62 * W + (i % 4) * 0.03 * m} cy={0.78 * H + Math.floor(i / 4) * 0.03 * m} r={0.006 * m + 1.5} />)}</g>
-  </>),
-  classic: ({ W, H, m, c }) => {
-    const i1 = 0.035 * m, i2 = 0.055 * m, fl = (x, y, sx, sy) => <g transform={`translate(${x} ${y}) scale(${sx} ${sy})`} fill="none" stroke={c.accent} strokeWidth="2.2"><path d="M0 0C0 70 20 120 90 130C50 100 40 60 90 0" /><path d="M14 14C14 60 30 90 70 100" strokeOpacity=".6" /><circle cx="104" cy="14" r="6" fill={c.accent} stroke="none" /><circle cx="14" cy="104" r="6" fill={c.accent} stroke="none" /></g>
-    const k = m / 800
-    return (<>
-      <rect x={i1} y={i1} width={W - 2 * i1} height={H - 2 * i1} fill="none" stroke={c.accent} strokeWidth="3" />
-      <rect x={i2} y={i2} width={W - 2 * i2} height={H - 2 * i2} fill="none" stroke={c.accent} strokeWidth="1" strokeOpacity=".7" />
-      {fl(i2 + 8, i2 + 8, k, k)}{fl(W - i2 - 8, i2 + 8, -k, k)}{fl(i2 + 8, H - i2 - 8, k, -k)}{fl(W - i2 - 8, H - i2 - 8, -k, -k)}
-    </>)
-  },
-  luxury: ({ W, H, m, c }) => (<>
-    <defs><radialGradient id="lx-g" cx=".5" cy="1.1" r="1"><stop offset="0" stopColor={c.accent} stopOpacity=".38" /><stop offset=".6" stopColor={c.accent} stopOpacity="0" /></radialGradient></defs>
-    <rect width={W} height={H} fill="url(#lx-g)" />
-    <g stroke={c.accent} strokeOpacity=".4" strokeWidth="1.2">{Array.from({ length: 29 }, (_, i) => { const a = (Math.PI * (i + 1)) / 30; return <line key={i} x1={W / 2} y1={H * 1.04} x2={W / 2 + Math.cos(Math.PI + a) * W} y2={H * 1.04 + Math.sin(Math.PI + a) * W} /> })}</g>
-    <g fill="none" stroke={c.accent} strokeWidth="2">{[0.2, 0.3, 0.4].map((r, i) => <path key={i} d={`M${W / 2 - r * m} ${H}V${H * 0.5 - r * 0.3 * m}A${r * m} ${r * m} 0 0 1 ${W / 2 + r * m} ${H * 0.5 - r * 0.3 * m}V${H}`} strokeOpacity={0.9 - i * 0.28} />)}</g>
-    <rect x={0.025 * m} y={0.025 * m} width={W - 0.05 * m} height={H - 0.05 * m} fill="none" stroke={c.accent} strokeWidth="2" />
-    <g fill={c.accent}>{[[0.025, 0.025], [1, 0.025], [0.025, 1], [1, 1]].map(([fx, fy], i) => <rect key={i} x={fx === 1 ? W - 0.025 * m - 9 : 0.025 * m - 9} y={fy === 1 ? H - 0.025 * m - 9 : 0.025 * m - 9} width="18" height="18" transform={`rotate(45 ${fx === 1 ? W - 0.025 * m : 0.025 * m} ${fy === 1 ? H - 0.025 * m : 0.025 * m})`} />)}</g>
-  </>),
-  minimalist: ({ W, H, m, c }) => (<>
-    <g fill="none" stroke={c.accent} strokeWidth="1.5">{[0.2, 0.3, 0.4].map((r, i) => <circle key={i} cx={W / 2} cy={H / 2} r={r * m} strokeOpacity={0.55 - i * 0.14} />)}</g>
-    <g stroke={c.ink} strokeOpacity=".25" strokeWidth="1.2"><line x1={W / 2} y1="0" x2={W / 2} y2={0.12 * H} /><line x1={W / 2} y1={H} x2={W / 2} y2={0.88 * H} /></g>
-    <circle cx={W / 2} cy={0.12 * H} r="5" fill={c.accent} /><circle cx={W / 2} cy={0.88 * H} r="5" fill={c.accent} />
-  </>),
+/** A watercolor peony: three rings of petals with a golden heart. */
+function Peony({ x, y, r, g, tone = '#F4BFC0' }) {
+  const petal = (i, n, k, off, rr) => <path key={`${k}${i}`} transform={`rotate(${(i * 360) / n + off})`} d={`M0 0C${-0.62 * rr} ${-0.3 * rr} ${-0.55 * rr} ${-0.98 * rr} 0 ${-rr}C${0.55 * rr} ${-0.98 * rr} ${0.62 * rr} ${-0.3 * rr} 0 0Z`} fill={`url(#${g})`} stroke="#D98E92" strokeOpacity=".35" strokeWidth="1" />
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      {Array.from({ length: 9 }, (_, i) => petal(i, 9, 'a', 0, r))}
+      {Array.from({ length: 8 }, (_, i) => petal(i, 8, 'b', 20, r * 0.74))}
+      {Array.from({ length: 6 }, (_, i) => petal(i, 6, 'c', 8, r * 0.48))}
+      <circle r={r * 0.13} fill="#E9C46A" />
+      {Array.from({ length: 14 }, (_, i) => <circle key={i} cx={Math.cos(i) * r * 0.2} cy={Math.sin(i * 1.7) * r * 0.2} r={r * 0.022} fill="#B7791F" />)}
+      <ellipse cx={-r * 0.25} cy={-r * 0.45} rx={r * 0.12} ry={r * 0.2} fill="#fff" fillOpacity=".25" transform="rotate(-30)" />
+      <defs><radialGradient id={g} cx=".5" cy="1" r="1"><stop offset="0" stopColor="#E88F98" /><stop offset=".55" stopColor={tone} /><stop offset="1" stopColor="#FCE6E4" /></radialGradient></defs>
+    </g>
+  )
 }
 
-/** Full illustrated backdrop. Renders a portrait version for narrow containers and a landscape one for wide ones. */
-export function Backdrop({ id, bg, ink, accent, className = '', portraitOnly = false }) {
-  const draw = ART[id] ?? ART.classic
-  const c = { bg, ink, accent }
-  const one = (W, H, cls) => <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" className={`absolute inset-0 h-full w-full ${cls}`} aria-hidden="true" focusable="false"><rect width={W} height={H} fill={bg} />{draw({ W, H, m: Math.min(W, H), c })}</svg>
-  return <div className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} aria-hidden="true">{one(900, 1200, portraitOnly ? '' : '@3xl:hidden')}{!portraitOnly && one(1600, 900, 'hidden @3xl:block')}</div>
+function FloralCorner({ className }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 320 320" className={className} aria-hidden="true">
+      {[[40, 70, 30, 1.1], [60, 20, -10, 1.0], [10, 150, 70, 1.0], [130, 10, 8, 0.9], [20, 230, 95, 0.9], [200, 20, 14, 0.8]].map(([lx, ly, lr, ls], i) => <Leaf key={i} x={lx} y={ly + 30} r={lr} s={ls} fill={GREENS[i % 4]} />)}
+      <Peony x={112} y={118} r={88} g={`${g}a`} />
+      <Peony x={226} y={58} r={54} g={`${g}b`} tone="#F7CBC9" />
+      <Peony x={48} y={236} r={42} g={`${g}c`} tone="#F2B5B8" />
+      {[[150, 190, 60, 0.8], [20, 130, 100, 0.8], [250, 120, 20, 0.7]].map(([lx, ly, lr, ls], i) => <Leaf key={`f${i}`} x={lx} y={ly} r={lr} s={ls} fill={GREENS[(i + 1) % 4]} />)}
+    </svg>
+  )
 }
+
+function SwooshTL({ className, bg, green, gold }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 400 400" className={className} aria-hidden="true">
+      <defs><linearGradient id={g} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={green} /><stop offset="1" stopColor="#0A2A20" /></linearGradient></defs>
+      <path d="M0 0H350C262 36 190 118 140 214C98 292 46 336 0 352Z" fill={`url(#${g})`} />
+      <path d="M350 0C262 36 190 118 140 214C98 292 46 336 0 352" fill="none" stroke={gold} strokeWidth="2.2" opacity=".9" transform="translate(26 0)" />
+      <path d="M0 300C60 280 110 230 150 160C190 90 250 30 330 0" fill="none" stroke={bg} strokeOpacity=".28" strokeWidth="1.4" />
+    </svg>
+  )
+}
+function SwooshBR({ className, green, sage, gold }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 400 400" className={className} aria-hidden="true">
+      <defs><linearGradient id={g} x1="1" y1="1" x2="0" y2="0"><stop offset="0" stopColor={green} /><stop offset="1" stopColor="#0A2A20" /></linearGradient></defs>
+      <path d="M400 400H90C180 364 288 344 338 262C374 202 382 126 400 88Z" fill={`url(#${g})`} />
+      <path d="M400 150C350 200 300 290 200 346C150 372 100 392 60 400H200C300 380 372 330 400 270Z" fill={sage} fillOpacity=".55" />
+      <path d="M400 118C368 210 330 270 250 320C200 350 150 366 100 380" fill="none" stroke={gold} strokeWidth="2.2" />
+    </svg>
+  )
+}
+
+/** One ornate gold corner flourish (top-left); mirror it with scale utilities. */
+function Flourish({ className, gold }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 220 220" className={className} aria-hidden="true">
+      <defs><linearGradient id={g} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#E2C27D" /><stop offset=".5" stopColor={gold} /><stop offset="1" stopColor="#9C7A30" /></linearGradient></defs>
+      <g fill="none" stroke={`url(#${g})`} strokeWidth="3.4" strokeLinecap="round">
+        <path d="M8 212C8 120 30 56 100 30C146 13 196 24 198 56C200 84 164 90 154 68C146 52 164 42 176 52" />
+        <path d="M24 212C26 150 44 104 88 82C112 70 138 70 146 84" strokeWidth="2.6" />
+        <path d="M8 150C30 140 54 120 62 94" strokeWidth="2.4" /><path d="M70 8C100 8 130 4 160 10" strokeWidth="2.4" />
+        <path d="M44 212C44 176 58 150 84 132C100 122 118 124 120 136C122 146 108 150 102 142" strokeWidth="2.4" />
+      </g>
+      <g fill={`url(#${g})`}>
+        <circle cx="206" cy="60" r="6" /><circle cx="60" cy="14" r="5" /><circle cx="12" cy="60" r="5" /><circle cx="176" cy="52" r="3.6" />
+        <path d="M22 100C34 84 52 82 62 90C52 104 36 108 22 100Z" /><path d="M110 22C122 8 142 6 154 14C142 28 124 30 110 22Z" />
+        <path d="M100 100C112 92 126 94 130 104C120 112 108 110 100 100Z" />
+      </g>
+    </svg>
+  )
+}
+
+function BotanicalSide({ className, flip, u }) {
+  const stem = '#5E8A5A'
+  const leaves = [[30, 690, -50, 1.5], [58, 610, 150, 1.4], [38, 540, -40, 1.4], [70, 470, 155, 1.3], [48, 400, -35, 1.3], [84, 330, 160, 1.2], [64, 262, -30, 1.1], [104, 198, 165, 1.0], [92, 140, -22, 0.9], [126, 90, 160, 0.8], [124, 44, -20, 0.7]]
+  return (
+    <svg viewBox="0 0 220 720" className={className} style={flip ? { transform: 'scaleX(-1)' } : undefined} aria-hidden="true">
+      <defs><linearGradient id={`${u}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8DB382" /><stop offset="1" stopColor="#4F7B4F" /></linearGradient></defs>
+      <path d="M22 720C14 560 50 380 120 220C150 150 170 90 150 20" stroke={stem} strokeWidth="3" fill="none" strokeLinecap="round" />
+      {leaves.map(([x, y, r, s], i) => <Leaf key={i} x={x} y={y} r={r} s={s} fill={i % 3 === 0 ? `url(#${u}g)` : GREENS[i % 4]} op={0.92 - (i % 3) * 0.1} />)}
+      {[[160, 40, 40], [140, 120, 10], [100, 260, 60]].map(([x, y, r], i) => <Leaf key={`t${i}`} x={x} y={y} r={r} s={0.7} fill={GREENS[(i + 2) % 4]} op={0.7} />)}
+    </svg>
+  )
+}
+
+/** Misty mountain sunrise used behind the "Elegant Modern" hero. */
+function MountainScene({ className }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={`${g}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#C4D6E6" /><stop offset=".5" stopColor="#EAE3DA" /><stop offset="1" stopColor="#F7DDBF" /></linearGradient>
+        <radialGradient id={`${g}o`} cx=".62" cy=".62" r=".5"><stop offset="0" stopColor="#FFF1D0" stopOpacity=".95" /><stop offset="1" stopColor="#FFF1D0" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`${g}m`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#F3E6D6" stopOpacity=".85" /></linearGradient>
+      </defs>
+      <rect width="1000" height="700" fill={`url(#${g}s)`} /><rect width="1000" height="700" fill={`url(#${g}o)`} />
+      <path d="M0 470L130 380L240 450L380 340L520 440L650 360L800 450L1000 380V700H0Z" fill="#B7C3CF" opacity=".75" />
+      <path d="M0 520L110 450L230 510L360 420L500 520L640 440L790 520L1000 450V700H0Z" fill="#94A5B3" opacity=".8" />
+      <rect y="440" width="1000" height="120" fill={`url(#${g}m)`} />
+      <path d="M0 580L140 500L260 566L420 480L560 570L720 500L860 570L1000 520V700H0Z" fill="#6E8392" />
+      <rect y="520" width="1000" height="110" fill={`url(#${g}m)`} opacity=".8" />
+      <path d="M0 640C180 600 330 650 520 622C720 592 860 640 1000 618V700H0Z" fill="#53684A" />
+      <path d="M0 668C200 640 360 676 560 654C760 632 880 672 1000 650V700H0Z" fill="#3E5238" />
+      {Array.from({ length: 40 }, (_, i) => <path key={i} d={`M${i * 25 + 6} 700q2-24 6-34`} stroke="#C9A24A" strokeOpacity=".55" strokeWidth="2" fill="none" />)}
+    </svg>
+  )
+}
+
+/** The couple, seen from behind, looking at the view. */
+function CoupleSilhouette({ className }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 330 440" className={className} aria-hidden="true">
+      <defs><linearGradient id={g} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset="1" stopColor="#F2EEF0" stopOpacity=".55" /></linearGradient></defs>
+      {/* groom */}
+      <path d="M62 438L68 236L58 216C56 180 66 150 94 140L110 140C138 150 146 180 142 216L134 236L142 438Z" fill="#1E232F" />
+      <path d="M96 138L98 158L106 158L108 138Z" fill="#E9CDB4" /><path d="M96 146L102 188L108 146Z" fill="#F4F1EC" />
+      <ellipse cx="102" cy="112" rx="20" ry="25" fill="#2A211C" /><ellipse cx="102" cy="120" rx="17" ry="21" fill="#2A211C" />
+      <path d="M58 216C46 238 44 262 50 290" stroke="#1E232F" strokeWidth="14" strokeLinecap="round" fill="none" />
+      {/* bride: gown, long train and veil */}
+      <path d="M168 438C168 330 176 270 196 214C204 190 232 190 240 214C258 270 270 330 286 438Z" fill={`url(#${g})`} />
+      <path d="M196 438C230 424 300 430 328 438Z" fill="#fff" opacity=".9" />
+      <path d="M206 214C214 180 222 176 232 180C246 186 250 214 244 232L232 250L210 250Z" fill="#fff" opacity=".96" />
+      <path d="M236 142C262 150 292 196 308 262C316 306 322 372 328 436C300 360 270 300 250 252C240 226 238 180 236 142Z" fill="#fff" opacity=".6" />
+      <ellipse cx="226" cy="132" rx="16" ry="22" fill="#7A4B2A" /><path d="M212 124C214 108 238 108 240 124C238 142 214 142 212 124Z" fill="#7A4B2A" />
+      <path d="M142 232C156 240 170 238 190 226" stroke="#1E232F" strokeWidth="12" strokeLinecap="round" fill="none" />
+    </svg>
+  )
+}
+
+/** Dark-green marble with flowing gold veins. */
+function Marble({ className }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={`${g}b`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#0F3A2D" /><stop offset=".5" stopColor="#0A2B22" /><stop offset="1" stopColor="#0E3529" /></linearGradient>
+        <radialGradient id={`${g}l`} cx=".3" cy=".2" r=".7"><stop offset="0" stopColor="#3C7A62" stopOpacity=".45" /><stop offset="1" stopColor="#3C7A62" stopOpacity="0" /></radialGradient>
+        <filter id={`${g}f`}><feGaussianBlur stdDeviation="2.2" /></filter>
+      </defs>
+      <rect width="1000" height="1000" fill={`url(#${g}b)`} /><rect width="1000" height="1000" fill={`url(#${g}l)`} />
+      <g fill="none" stroke="#E2C27D" strokeLinecap="round">
+        <path d="M0 150C120 130 180 60 260 0" strokeWidth="3" /><path d="M0 190C140 170 220 110 300 0" strokeWidth="1.2" opacity=".7" />
+        <path d="M1000 420C900 460 860 560 780 620C720 664 640 640 600 700" strokeWidth="3" />
+        <path d="M1000 470C920 500 890 590 810 650" strokeWidth="1.2" opacity=".7" />
+        <path d="M0 760C90 740 150 800 220 790C300 778 330 700 420 690" strokeWidth="2.4" />
+        <path d="M640 0C660 90 610 150 660 230" strokeWidth="1.6" opacity=".8" />
+        <path d="M300 1000C340 920 420 900 470 840" strokeWidth="2" opacity=".8" />
+      </g>
+      <g fill="none" stroke="#fff" strokeOpacity=".12" filter={`url(#${g}f)`} strokeWidth="14"><path d="M0 120C120 100 200 40 280 0" /><path d="M1000 400C900 440 860 540 780 600" /></g>
+    </svg>
+  )
+}
+
+/** Soft watercolor wash for the botanical card. */
+function Wash({ className, accent }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+      <defs>{[['a', 0.2, 0.15], ['b', 0.85, 0.55], ['c', 0.5, 0.4]].map(([k, cx, cy]) => <radialGradient key={k} id={`${g}${k}`} cx={cx} cy={cy} r=".5"><stop offset="0" stopColor={accent} stopOpacity={k === 'c' ? 0.05 : 0.14} /><stop offset="1" stopColor={accent} stopOpacity="0" /></radialGradient>)}</defs>
+      {['a', 'b', 'c'].map((k) => <rect key={k} width="1000" height="1000" fill={`url(#${g}${k})`} />)}
+    </svg>
+  )
+}
+
+/** Small emblem above the names: monogram in a laurel wreath, fleur-de-lis, or interlocking rings. */
+export function Emblem({ kind, gold, ink, initials = ['O', 'J'], className = '' }) {
+  if (!kind) return null
+  if (kind === 'monogram') {
+    return (
+      <svg viewBox="0 0 160 110" className={cls('mx-auto', className)} aria-hidden="true">
+        {[1, -1].map((d) => <g key={d} transform={d < 0 ? 'translate(160 0) scale(-1 1)' : undefined}>
+          <path d="M26 96C8 78 6 44 28 16" stroke="#6F9468" strokeWidth="1.6" fill="none" />
+          {Array.from({ length: 9 }, (_, i) => { const t = i / 8; return <Leaf key={i} x={26 - 14 * Math.sin(t * 3.14) + 2} y={96 - t * 80} r={-70 - t * 60 + (i % 2 ? 150 : 0)} s={0.28} fill="#6F9468" op={0.9} rib="rgba(255,255,255,.4)" /> })}
+        </g>)}
+        <text x="58" y="68" textAnchor="middle" fontSize="40" fill={ink} style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>{initials[0]}</text>
+        <line x1="80" y1="34" x2="80" y2="76" stroke={gold} strokeWidth="1.6" />
+        <text x="102" y="68" textAnchor="middle" fontSize="40" fill={ink} style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>{initials[1]}</text>
+      </svg>
+    )
+  }
+  if (kind === 'fleur') {
+    return <svg viewBox="0 0 60 60" className={cls('mx-auto', className)} aria-hidden="true" fill={gold}><path d="M30 4C22 14 22 24 30 34C38 24 38 14 30 4Z" /><path d="M28 30C16 18 6 24 8 34C10 42 20 44 26 38C20 36 16 32 20 28C24 26 28 30 28 30Z" /><path d="M32 30C44 18 54 24 52 34C50 42 40 44 34 38C40 36 44 32 40 28C36 26 32 30 32 30Z" /><rect x="22" y="40" width="16" height="3.6" rx="1.8" /><path d="M30 44C26 50 26 54 30 58C34 54 34 50 30 44Z" /></svg>
+  }
+  return <svg viewBox="0 0 80 50" className={cls('mx-auto', className)} aria-hidden="true" fill="none" stroke={gold} strokeWidth="3"><circle cx="30" cy="25" r="17" /><circle cx="50" cy="25" r="17" /></svg>
+}
+
+/** Splits "Olivia & James" into two names (falls back to one line). */
+export const splitNames = (couple = '') => { const p = String(couple).split(/\s*(?:&|\+|\band\b)\s*/i).map((s) => s.trim()).filter(Boolean); return p.length >= 2 ? [p[0], p.slice(1).join(' & ')] : [String(couple).trim()] }
+export const initialsOf = (couple) => { const n = splitNames(couple); return [(n[0]?.[0] ?? 'A').toUpperCase(), (n[1]?.[0] ?? n[0]?.[1] ?? 'B').toUpperCase()] }
+
+const NAME_FONT = { italic: 'font-display italic font-medium', caps: 'font-display font-medium uppercase tracking-[0.2em]', serif: 'font-display font-medium', script: 'font-script font-normal leading-[1.15]', sans: 'font-sans font-semibold tracking-tight' }
+/** The couple's names, set in the template's style: "Olivia" on one line, "& James" below, ampersand in gold. */
+export function Names({ couple, kind = 'serif', gold, className = '', as: Tag = 'h1', style, ...rest }) {
+  const [a, b] = splitNames(couple)
+  return (
+    <Tag className={cls(NAME_FONT[kind] ?? NAME_FONT.serif, className)} style={style} {...rest}>
+      <span className="block">{a}</span>
+      {b && <span className="block"><span style={{ color: gold }}>&amp;</span> {b}</span>}
+    </Tag>
+  )
+}
+
+/** Frame drawn around the title block. */
+function Frame({ kind, gold }) {
+  const base = 'pointer-events-none absolute -z-10'
+  if (kind === 'double') return <><div className={cls(base, 'inset-3 border-2 @3xl:inset-5')} style={{ borderColor: gold }} /><div className={cls(base, 'inset-5 border @3xl:inset-7')} style={{ borderColor: gold, opacity: 0.7 }} /></>
+  const shape = kind === 'round' ? 'rounded-[3.5rem] left-1/2 -translate-x-1/2 w-[min(88cqw,40rem)] inset-y-5' : kind === 'oval' ? 'rounded-t-full rounded-b-[5rem] left-1/2 -translate-x-1/2 w-[min(80cqw,36rem)] inset-y-5' : 'rounded-t-full left-1/2 -translate-x-1/2 w-[min(80cqw,36rem)] inset-y-5'
+  return <div className={cls(base, shape, 'border-[1.5px]')} style={{ borderColor: gold }} />
+}
+
+/**
+ * Template artwork layer. Render as the first child of the (relative, isolate, overflow-hidden) hero.
+ * Props are the resolved colors, so custom theme colors recolor the art.
+ */
+export function Backdrop({ id, bg, accent, gold, className = '' }) {
+  const u = useUid()
+  const corner = 'pointer-events-none absolute -z-10'
+  let body = null
+  if (id === 'floral') body = <><FloralCorner className={cls(corner, 'left-0 top-0 w-[min(46cqw,21rem)]')} /><FloralCorner className={cls(corner, 'bottom-0 right-0 w-[min(46cqw,21rem)] rotate-180')} /></>
+  else if (id === 'minimalist') body = <><SwooshTL className={cls(corner, 'left-0 top-0 w-[min(52cqw,24rem)]')} bg={bg} green={accent} gold={gold} /><SwooshBR className={cls(corner, 'bottom-0 right-0 w-[min(52cqw,24rem)]')} green={accent} sage="#B9C9B0" gold={gold} /></>
+  else if (id === 'classic') body = [['left-3 top-3 @3xl:left-5 @3xl:top-5', ''], ['right-3 top-3 @3xl:right-5 @3xl:top-5', '-scale-x-100'], ['bottom-3 left-3 @3xl:bottom-5 @3xl:left-5', '-scale-y-100'], ['bottom-3 right-3 @3xl:bottom-5 @3xl:right-5', 'scale-[-1]']].map(([pos, fl], i) => <Flourish key={i} gold={gold} className={cls(corner, pos, fl, 'w-[min(34cqw,11rem)]')} />)
+  else if (id === 'luxury') body = <Marble className={cls(corner, 'inset-0 h-full w-full')} />
+  else if (id === 'botanical') body = <><Wash accent={accent} className={cls(corner, 'inset-0 h-full w-full')} /><BotanicalSide u={`${u}l`} className={cls(corner, 'left-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /><BotanicalSide u={`${u}r`} flip className={cls(corner, 'right-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /></>
+  else if (id === 'modern') body = <><MountainScene className={cls(corner, 'inset-0 h-full w-full')} /><CoupleSilhouette className={cls(corner, 'bottom-0 left-1/2 h-[min(19rem,46%)] w-auto -translate-x-1/2')} /></>
+  const t = TEMPLATE_FRAME[id]
+  return <div className={cls('pointer-events-none absolute inset-0 -z-20', className)} aria-hidden="true"><div className="absolute inset-0 -z-30" style={{ background: bg }} />{body}{t && <Frame kind={t} gold={gold} />}</div>
+}
+const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval' }
 
 /** Small ornamental divider (line · ornament · line). */
 export function Ornament({ id, accent, className = '' }) {
   const leafy = id === 'floral' || id === 'botanical'
   return (
-    <svg viewBox="0 0 160 16" className={`mx-auto h-4 w-40 ${className}`} fill="none" stroke={accent} strokeWidth="1.2" aria-hidden="true">
+    <svg viewBox="0 0 160 16" className={cls('mx-auto h-4 w-40', className)} fill="none" stroke={accent} strokeWidth="1.2" aria-hidden="true">
       <path d="M0 8H62M98 8H160" strokeOpacity=".7" />
       {id === 'minimalist' ? <circle cx="80" cy="8" r="2.6" fill={accent} stroke="none" />
-        : leafy ? <g fill={accent} fillOpacity=".8" stroke="none"><path d="M80 8C74 0 66 2 64 8C70 14 76 14 80 8Z" /><path d="M80 8C86 0 94 2 96 8C90 14 84 14 80 8Z" /></g>
-          : <g><path d="M80 1L87 8L80 15L73 8Z" fill={accent} fillOpacity=".85" stroke="none" /><path d="M66 8H73M87 8H94" /></g>}
+        : leafy ? <g fill={accent} fillOpacity=".85" stroke="none"><path d="M80 12C70 12 64 6 66 1C72 2 78 6 80 12Z" /><path d="M80 12C90 12 96 6 94 1C88 2 82 6 80 12Z" /><path d="M80 12C80 8 80 5 80 2" stroke={accent} /></g>
+          : <g><path d="M80 12C72 7 66 5 74 3C78 2 80 5 80 7C80 5 82 2 86 3C94 5 88 7 80 12Z" fill={accent} fillOpacity=".9" stroke="none" /><path d="M66 8H72M88 8H94" /></g>}
     </svg>
   )
 }
@@ -98,8 +266,16 @@ export function Drift({ id, accent }) {
   const kind = id === 'luxury' ? 'spark' : id === 'floral' || id === 'botanical' ? 'petal' : null
   if (!kind) return null
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      {Array.from({ length: 12 }, (_, i) => <span key={i} className={`ea-drift ea-drift-${kind}`} style={{ left: `${(i * 8.3 + 4) % 100}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${11 + (i % 5) * 2.2}s`, background: kind === 'spark' ? GOLD : accent, '--s': `${0.6 + (i % 4) * 0.25}` }} />)}
+    <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => <span key={i} className={`ea-drift ea-drift-${kind}`} style={{ left: `${(i * 8.3 + 4) % 100}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${11 + (i % 5) * 2.2}s`, background: kind === 'spark' ? '#E2C27D' : id === 'floral' ? '#F3B6BA' : accent, '--s': `${0.6 + (i % 4) * 0.25}` }} />)}
     </div>
   )
+}
+
+/** Readable text color (white or deep green) for a solid button of the given hex color. */
+export function onColor(hex) {
+  const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || '')
+  if (!m) return '#FFFEFA'
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16))
+  return 0.299 * r + 0.587 * g + 0.114 * b > 165 ? '#0B261F' : '#FFFEFA'
 }

@@ -1,19 +1,23 @@
 import { Link } from 'react-router-dom'
-import { Backdrop, Ornament } from '@/components/invitation/TemplateArt'
+import { Backdrop, Emblem, Names, Ornament, onColor } from '@/components/invitation/TemplateArt'
 
-/** Illustrated preview of one template: full backdrop artwork plus sample invitation text. */
+/** Illustrated preview of one template: the same artwork and title block as the real invitation. */
 export function TemplatePreview({ t, theme }) {
-  const bg = theme?.bg || t.bg, ink = theme?.ink || t.ink, accent = theme?.accent || t.accent
-  const family = t.font === 'sans' ? 'font-sans' : 'font-display'
+  const bg = theme?.bg || t.bg, ink = theme?.ink || t.ink, accent = theme?.accent || t.accent, gold = theme?.accent || t.gold
+  const size = { italic: '11cqw', serif: '11cqw', sans: '10cqw', caps: '7.4cqw', script: '16cqw' }[t.names] ?? '11cqw'
+  const top = t.id === 'modern'
+  const solid = t.btn !== 'outline'
   return (
-    <div className="relative isolate flex aspect-[3/4] flex-col items-center justify-center overflow-hidden rounded-xl border border-line px-4 text-center" style={{ background: bg, color: ink }}>
-      <Backdrop id={t.id} bg={bg} ink={ink} accent={accent} className="-z-10" portraitOnly />
-      <Ornament id={t.id} accent={accent} className="!w-24" />
-      <p className="mt-3 text-[0.5rem] font-semibold uppercase tracking-[0.3em]" style={{ color: accent }}>The Wedding of</p>
-      <p className={`mt-2 text-3xl leading-none ${family} ${t.font === 'italic' ? 'italic' : ''} ${t.font === 'bold' ? 'text-2xl font-bold uppercase tracking-tight' : 'font-medium'}`}>Olivia<br />&amp; James</p>
-      <Ornament id={t.id} accent={accent} className="my-3 !w-24" />
-      <p className="text-[0.6rem] tracking-widest">MAY 2, 2027</p>
-      <span className="mt-3 rounded-full px-3 py-1 text-[0.5rem] font-semibold uppercase tracking-widest" style={{ background: accent, color: bg }}>RSVP</span>
+    <div className="@container relative isolate aspect-[3/4] overflow-hidden rounded-xl border border-line text-center" style={{ background: bg, color: ink }}>
+      <Backdrop id={t.id} bg={bg} accent={accent} gold={gold} />
+      <div className={`relative flex h-full flex-col items-center px-[8cqw] ${top ? 'justify-start pt-[12cqw]' : 'justify-center'}`}>
+        {t.emblem && <Emblem kind={t.emblem} gold={gold} ink={ink} className="mb-[2cqw] h-[11cqw] w-auto" />}
+        <p className="text-[2.6cqw] font-medium uppercase tracking-[0.3em]">The Wedding of</p>
+        <Names couple="Olivia & James" kind={t.names} gold={gold} className="mt-[3cqw]" style={{ fontSize: size, lineHeight: 1.08 }} />
+        <Ornament id={t.id} accent={gold} className="my-[3.5cqw] !h-[3cqw] !w-[26cqw]" />
+        <p className="text-[3cqw] font-medium uppercase tracking-[0.26em]">May 2, 2027</p>
+        <span className="mt-[4cqw] rounded-full px-[7cqw] py-[1.6cqw] text-[2.6cqw] font-semibold uppercase tracking-[0.22em]" style={{ background: solid ? accent : 'transparent', color: solid ? onColor(accent) : ink, border: solid ? 'none' : `1px solid ${ink}` }}>RSVP</span>
+      </div>
     </div>
   )
 }
