@@ -19,9 +19,9 @@ function fromForm(f, v) {
  * Generic admin CRUD page over one table. Authorization is enforced by RLS (super admin only);
  * changes are audit-logged by a database trigger.
  */
-export default function ResourcePage({ table, title, subtitle, pk = 'id', columns, fields, order = 'created_at', ascending = false, canCreate = true, canDelete = false, defaults = {}, scope = {}, canWrite = true, toolbar, onChange, createLabel = 'New', rowActions, empty }) {
+export default function ResourcePage({ table, title, subtitle, pk = 'id', columns, fields, order = 'created_at', ascending = false, canCreate = true, canDelete = false, defaults = {}, scope = {}, canWrite = true, toolbar, onChange, createLabel = 'New', rowActions, empty, sortRows }) {
   const toast = useToast()
-  const { data, error, loading, reload } = useAsync(async () => unwrap(await supabase.from(table).select('*').match(scope).order(order, { ascending })), [table, JSON.stringify(scope)])
+  const { data, error, loading, reload } = useAsync(async () => (({ rows }) => (sortRows ? sortRows(rows) : rows))({ rows: unwrap(await supabase.from(table).select('*').match(scope).order(order, { ascending })) }), [table, JSON.stringify(scope)])
   const refresh = () => { reload(); onChange?.() }
   const [editing, setEditing] = useState(null) // {row|null, form}
   const [deleting, setDeleting] = useState(null)
