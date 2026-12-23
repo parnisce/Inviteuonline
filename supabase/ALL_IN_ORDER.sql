@@ -1,0 +1,1408 @@
+
+-- ################################################################
+-- ## profiles.sql
+-- ################################################################
+-- ============================================================
+-- InviteU · profiles
+-- Run once in Supabase Studio → SQL Editor → New query → Run.
+-- Re-running is safe: everything below is drop-then-create or
+-- conflict-guarded, so it never duplicates rows or policies.
+-- ============================================================
+
+-- 1) The table ------------------------------------------------
+create table if not exists public.profiles (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  full_name  text        not null default '',
+  email      text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own"
+  on public.profiles
+  for select
+  using (auth.uid() = id);
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own"
+  on public.profiles
+  for update
+  using (auth.uid() = id)
+  with check (auth.uid() = id);
+
+-- 2) Auto-create a profile at signup -------------------------
+-- Pulls the name the Register form saved into user_metadata
+-- (signUp options: { data: { full_name } }) plus the email.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, full_name, email)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.email, '')
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- 3) Keep updated_at honest ----------------------------------
+create or replace function public.handle_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists set_updated_at on public.profiles;
+create trigger set_updated_at
+  before update on public.profiles
+  for each row execute function public.handle_updated_at();
+
+-- 4) Backfill anyone who signed up before this ran -----------
+insert into public.profiles (id, full_name, email)
+select u.id,
+       coalesce(u.raw_user_meta_data ->> 'full_name', ''),
+       coalesce(u.email, '')
+from auth.users u
+on conflict (id) do nothing;
+
+-- 5) Sanity check --------------------------------------------
+-- Should list your users (including the unconfirmed QA account).
+select id, full_name, email, created_at
+from public.profiles
+order by created_at desc
+limit 10;
+
+-- ################################################################
+-- ## migrations/001_plans.sql
+-- ################################################################
+-- EverAfter · Phase 1 · subscription plans (public pricing source of truth)
+-- Run in Supabase Studio → SQL Editor. Safe to re-run.
+create table if not exists public.plans (
+  id            text primary key,            -- 'basic' | 'pro' | 'premium'
+  name          text    not null,
+  tagline       text    not null default '',
+  monthly_price numeric(10,2) not null check (monthly_price >= 0),
+  annual_price  numeric(10,2) not null check (annual_price  >= 0),
+  currency      text    not null default 'PHP',
+  guest_limit   integer,                      -- null = unlimited
+  is_recommended boolean not null default false,
+  is_active     boolean not null default true,
+  sort_order    integer not null default 0,
+  features      jsonb   not null default '[]'::jsonb,  -- ordered list of strings
+  inherits_from text    references public.plans (id),  -- "Everything in X, plus:"
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+alter table public.plans enable row level security;
+
+-- Anyone (incl. signed-out visitors) may read ACTIVE plans. Writes: none from clients.
+-- Super Admin edits arrive in Phase 3 through a role-checked server function.
+drop policy if exists "plans_public_read" on public.plans;
+create policy "plans_public_read" on public.plans for select using (is_active);
+
+-- DEVELOPMENT SEED — replace through the Super Admin Plans & Pricing screen.
+-- Annual = 10 months (2 months free) as a development default.
+insert into public.plans (id,name,tagline,monthly_price,annual_price,guest_limit,is_recommended,sort_order,inherits_from,features) values
+('basic','Basic','Plan the day, keep it on budget.',299,2990,100,false,1,null,
+ '["Wedding dashboard","Wedding checklist","Budget management","Vendor management","Up to 100 guests","Basic reports"]'),
+('pro','Pro','Invite and collect RSVPs online.',699,6990,300,false,2,'basic',
+ '["Up to 300 guests","Digital wedding invitation","Online RSVP","Invitation QR code","Personalized wedding URL","Guest reminders","Meal preferences"]'),
+('premium','Premium','The complete wedding-day experience.',1499,14990,null,true,3,'pro',
+ '["Unlimited guests","Premium templates","Advanced invitation customization","Individual guest QR codes","QR check-in scanner","Seating planner","Coordinator access","Wedding day timeline","Digital guestbook","Guest photo sharing"]')
+on conflict (id) do nothing;
+
+-- ################################################################
+-- ## migrations/002_roles_and_profiles.sql
+-- ################################################################
+-- EverAfter · Phase 2 · roles + profile names. Safe to re-run.
+-- Roles are assigned ONLY here (trigger) or by a Super Admin / SQL editor.
+-- The client can read its own role but can never insert/update/delete roles.
+
+alter table public.profiles add column if not exists first_name text not null default '';
+alter table public.profiles add column if not exists last_name  text not null default '';
+
+create table if not exists public.user_roles (
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  role       text not null check (role in ('super_admin','couple_owner','couple_member','coordinator','checkin_staff')),
+  created_at timestamptz not null default now(),
+  primary key (user_id, role)
+);
+create index if not exists user_roles_user_idx on public.user_roles (user_id);
+
+alter table public.user_roles enable row level security;
+drop policy if exists "user_roles_select_own" on public.user_roles;
+create policy "user_roles_select_own" on public.user_roles for select using (auth.uid() = user_id);
+-- No insert/update/delete policies: writes are impossible from the client.
+revoke insert, update, delete on public.user_roles from anon, authenticated;
+
+-- New signups become couple_owner. Metadata is NEVER trusted for roles.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare fn text := coalesce(new.raw_user_meta_data ->> 'first_name', '');
+        ln text := coalesce(new.raw_user_meta_data ->> 'last_name', '');
+begin
+  insert into public.profiles (id, full_name, first_name, last_name, email)
+  values (new.id, trim(fn || ' ' || ln) , fn, ln, coalesce(new.email, ''))
+  on conflict (id) do nothing;
+  insert into public.user_roles (user_id, role) values (new.id, 'couple_owner')
+  on conflict do nothing;
+  return new;
+end; $$;
+
+-- Backfill existing users as couple_owner.
+insert into public.user_roles (user_id, role)
+select id, 'couple_owner' from auth.users on conflict do nothing;
+
+-- To create your first Super Admin, run this MANUALLY in the SQL editor:
+--   insert into public.user_roles (user_id, role)
+--   select id, 'super_admin' from auth.users where email = 'you@example.com';
+
+-- ################################################################
+-- ## migrations/003_admin.sql
+-- ################################################################
+-- EverAfter · Phase 3 · Super Admin backend. Safe to re-run.
+-- Security model: every admin capability is gated by public.is_super_admin() INSIDE Postgres
+-- (RLS policies + security-definer functions). The browser never decides who is an admin.
+-- Every admin write is recorded in admin_logs by a trigger the client cannot bypass.
+
+create or replace function public.is_super_admin() returns boolean
+language sql security definer stable set search_path = '' as $$
+  select exists (select 1 from public.user_roles where user_id = auth.uid() and role = 'super_admin');
+$$;
+revoke all on function public.is_super_admin() from public;
+grant execute on function public.is_super_admin() to authenticated;
+
+-- ---------- profiles: status + admin visibility ----------
+alter table public.profiles add column if not exists status text not null default 'active'
+  check (status in ('active','suspended'));
+
+drop policy if exists "profiles_admin_select" on public.profiles;
+create policy "profiles_admin_select" on public.profiles for select using (public.is_super_admin());
+drop policy if exists "profiles_admin_update" on public.profiles;
+create policy "profiles_admin_update" on public.profiles for update using (public.is_super_admin()) with check (public.is_super_admin());
+drop policy if exists "user_roles_admin_select" on public.user_roles;
+create policy "user_roles_admin_select" on public.user_roles for select using (public.is_super_admin());
+
+-- Users must not be able to un-suspend themselves through the "update own profile" policy.
+create or replace function public.protect_profile_status() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status is distinct from old.status and not public.is_super_admin() then
+    raise exception 'only a super admin can change account status' using errcode = '42501';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists protect_profile_status on public.profiles;
+create trigger protect_profile_status before update on public.profiles for each row execute function public.protect_profile_status();
+
+-- ---------- plans: limits ----------
+alter table public.plans add column if not exists storage_limit_mb integer;       -- null = unlimited
+alter table public.plans add column if not exists collaborator_limit integer;     -- null = unlimited
+alter table public.plans add column if not exists trial_days integer not null default 14;
+update public.plans set storage_limit_mb = coalesce(storage_limit_mb, case id when 'basic' then 500 when 'pro' then 2000 else null end),
+                        collaborator_limit = coalesce(collaborator_limit, case id when 'basic' then 2 when 'pro' then 4 else null end)
+ where id in ('basic','pro');   -- DEVELOPMENT DEFAULTS; edit in Admin → Features & Limits
+drop policy if exists "plans_admin_all" on public.plans;
+create policy "plans_admin_all" on public.plans for all using (public.is_super_admin()) with check (public.is_super_admin());
+
+-- ---------- core tables ----------
+create table if not exists public.weddings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  couple_name text not null,
+  wedding_date date,
+  venue text,
+  slug text unique,
+  is_published boolean not null default false,
+  guest_count integer not null default 0,
+  storage_bytes bigint not null default 0,
+  status text not null default 'active' check (status in ('active','suspended','archived')),
+  last_activity_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists weddings_owner_idx on public.weddings (owner_id);
+
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users (id) on delete cascade,
+  wedding_id uuid references public.weddings (id) on delete set null,
+  plan_id text not null references public.plans (id),
+  status text not null default 'trialing' check (status in ('trialing','active','past_due','cancelled','expired')),
+  billing_period text not null default 'monthly' check (billing_period in ('monthly','annual')),
+  trial_ends_at timestamptz,
+  current_period_end timestamptz,
+  cancelled_at timestamptz,
+  discount_percent integer not null default 0 check (discount_percent between 0 and 100),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists subscriptions_status_idx on public.subscriptions (status);
+
+create table if not exists public.subscription_events (   -- subscription history (never deleted)
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  event text not null,
+  from_plan text, to_plan text, from_status text, to_status text,
+  actor_id uuid, created_at timestamptz not null default now()
+);
+create index if not exists subscription_events_user_idx on public.subscription_events (user_id, created_at desc);
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  subscription_id uuid references public.subscriptions (id) on delete set null,
+  amount numeric(12,2) not null check (amount >= 0),
+  currency text not null default 'PHP',
+  status text not null default 'pending' check (status in ('paid','pending','failed','refunded')),
+  provider text not null default 'manual' check (provider in ('xendit','stripe','manual')),
+  provider_ref text,
+  invoice_number text unique,
+  paid_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists payments_user_idx on public.payments (user_id);
+
+create table if not exists public.invitation_templates (
+  id uuid primary key default gen_random_uuid(),
+  name text not null, slug text not null unique,
+  category text not null default 'classic',
+  description text not null default '',
+  is_premium boolean not null default false,
+  is_published boolean not null default false,
+  config jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.promo_codes (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  discount_percent integer not null check (discount_percent between 1 and 100),
+  plan_id text references public.plans (id),
+  max_redemptions integer, redeemed_count integer not null default 0,
+  expires_at timestamptz, is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  title text not null, body text not null default '',
+  audience text not null default 'all' check (audience in ('all','couples','coordinators')),
+  is_published boolean not null default false,
+  published_at timestamptz, created_at timestamptz not null default now()
+);
+
+create table if not exists public.support_tickets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete set null,
+  subject text not null, body text not null default '',
+  status text not null default 'open' check (status in ('open','pending','resolved','closed')),
+  priority text not null default 'medium' check (priority in ('low','medium','high')),
+  admin_notes text not null default '',
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+
+create table if not exists public.platform_settings (
+  key text primary key, value jsonb not null, updated_at timestamptz not null default now()
+);
+insert into public.platform_settings (key, value) values
+  ('site_name', '"EverAfter"'), ('support_email', '"hello@everafter.app"'),
+  ('maintenance_mode', 'false'), ('signups_enabled', 'true')
+on conflict (key) do nothing;
+
+create table if not exists public.admin_logs (
+  id bigint generated always as identity primary key,
+  actor_id uuid, action text not null, table_name text not null, record_id text,
+  old_data jsonb, new_data jsonb, created_at timestamptz not null default now()
+);
+create index if not exists admin_logs_created_idx on public.admin_logs (created_at desc);
+
+-- ---------- audit trigger: logs ONLY actions performed by a super admin ----------
+create or replace function public.log_admin_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare rid text;
+begin
+  if auth.uid() is null or not public.is_super_admin() then return coalesce(new, old); end if;
+  rid := coalesce((to_jsonb(coalesce(new, old)) ->> 'id'), (to_jsonb(coalesce(new, old)) ->> 'key'));
+  insert into public.admin_logs (actor_id, action, table_name, record_id, old_data, new_data)
+  values (auth.uid(), lower(tg_op), tg_table_name, rid,
+          case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) end,
+          case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) end);
+  return coalesce(new, old);
+end; $$;
+
+do $$ declare t text; begin
+  foreach t in array array['profiles','plans','weddings','subscriptions','payments','invitation_templates','promo_codes','announcements','support_tickets','platform_settings'] loop
+    execute format('drop trigger if exists admin_audit on public.%I', t);
+    execute format('create trigger admin_audit after insert or update or delete on public.%I for each row execute function public.log_admin_change()', t);
+  end loop; end $$;
+
+-- ---------- subscription history ----------
+create or replace function public.record_subscription_event() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.subscription_events (user_id, event, to_plan, to_status, actor_id) values (new.user_id, 'created', new.plan_id, new.status, auth.uid());
+  elsif new.plan_id is distinct from old.plan_id or new.status is distinct from old.status or new.trial_ends_at is distinct from old.trial_ends_at then
+    insert into public.subscription_events (user_id, event, from_plan, to_plan, from_status, to_status, actor_id)
+    values (new.user_id, case when new.plan_id is distinct from old.plan_id then 'plan_changed' when new.status is distinct from old.status then 'status_changed' else 'trial_extended' end,
+            old.plan_id, new.plan_id, old.status, new.status, auth.uid());
+  end if;
+  new.updated_at := now();
+  return new;
+end; $$;
+drop trigger if exists subscription_history on public.subscriptions;
+create trigger subscription_history before insert or update on public.subscriptions for each row execute function public.record_subscription_event();
+-- (before-insert event rows reference new.user_id only, so ordering is safe)
+
+-- ---------- RLS ----------
+alter table public.weddings enable row level security;
+alter table public.subscriptions enable row level security;
+alter table public.subscription_events enable row level security;
+alter table public.payments enable row level security;
+alter table public.invitation_templates enable row level security;
+alter table public.promo_codes enable row level security;
+alter table public.announcements enable row level security;
+alter table public.support_tickets enable row level security;
+alter table public.platform_settings enable row level security;
+alter table public.admin_logs enable row level security;
+
+do $$ declare t text; begin
+  foreach t in array array['invitation_templates','promo_codes','announcements','support_tickets','platform_settings'] loop
+    execute format('drop policy if exists "%1$s_admin_all" on public.%1$I', t);
+    execute format('create policy "%1$s_admin_all" on public.%1$I for all using (public.is_super_admin()) with check (public.is_super_admin())', t);
+  end loop;
+  foreach t in array array['weddings','subscriptions','payments'] loop
+    execute format('drop policy if exists "%1$s_admin_select" on public.%1$I', t);
+    execute format('create policy "%1$s_admin_select" on public.%1$I for select using (public.is_super_admin())', t);
+    execute format('drop policy if exists "%1$s_admin_update" on public.%1$I', t);
+    execute format('create policy "%1$s_admin_update" on public.%1$I for update using (public.is_super_admin()) with check (public.is_super_admin())', t);
+  end loop;
+end $$;
+drop policy if exists "subscriptions_admin_insert" on public.subscriptions;
+create policy "subscriptions_admin_insert" on public.subscriptions for insert with check (public.is_super_admin());
+drop policy if exists "subscription_events_admin_select" on public.subscription_events;
+create policy "subscription_events_admin_select" on public.subscription_events for select using (public.is_super_admin());
+drop policy if exists "admin_logs_admin_select" on public.admin_logs;
+create policy "admin_logs_admin_select" on public.admin_logs for select using (public.is_super_admin());
+-- No insert/update/delete policy on admin_logs / subscription_events: only triggers write them.
+
+-- Owners can read their own rows (writes arrive with Phase 4 policies).
+drop policy if exists "weddings_owner_select" on public.weddings;
+create policy "weddings_owner_select" on public.weddings for select using (owner_id = auth.uid());
+drop policy if exists "subscriptions_owner_select" on public.subscriptions;
+create policy "subscriptions_owner_select" on public.subscriptions for select using (user_id = auth.uid());
+drop policy if exists "payments_owner_select" on public.payments;
+create policy "payments_owner_select" on public.payments for select using (user_id = auth.uid());
+drop policy if exists "templates_public_read" on public.invitation_templates;
+create policy "templates_public_read" on public.invitation_templates for select using (is_published);
+drop policy if exists "announcements_read_published" on public.announcements;
+create policy "announcements_read_published" on public.announcements for select to authenticated using (is_published);
+drop policy if exists "tickets_owner_select" on public.support_tickets;
+create policy "tickets_owner_select" on public.support_tickets for select using (user_id = auth.uid());
+drop policy if exists "tickets_owner_insert" on public.support_tickets;
+create policy "tickets_owner_insert" on public.support_tickets for insert with check (user_id = auth.uid() and status = 'open');
+
+-- ---------- RPC: client list (joins auth.users, which clients cannot read) ----------
+create or replace function public.admin_clients()
+returns table (user_id uuid, full_name text, email text, status text, registered_at timestamptz, last_sign_in_at timestamptz,
+               wedding_id uuid, couple_name text, wedding_date date, plan_id text, sub_status text, trial_ends_at timestamptz)
+language plpgsql security definer stable set search_path = '' as $$
+begin
+  if not public.is_super_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  return query
+  select p.id, p.full_name, p.email, p.status, p.created_at, u.last_sign_in_at,
+         w.id, w.couple_name, w.wedding_date, s.plan_id, s.status, s.trial_ends_at
+  from public.profiles p
+  join auth.users u on u.id = p.id
+  join public.user_roles r on r.user_id = p.id and r.role = 'couple_owner'
+  left join lateral (select * from public.weddings w where w.owner_id = p.id order by w.created_at limit 1) w on true
+  left join public.subscriptions s on s.user_id = p.id
+  order by p.created_at desc;
+end; $$;
+revoke all on function public.admin_clients() from public;
+grant execute on function public.admin_clients() to authenticated;
+
+-- ---------- RPC: overview numbers (computed from real rows; zeros when empty) ----------
+create or replace function public.admin_overview() returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare months timestamptz[]; out jsonb;
+begin
+  if not public.is_super_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  out := jsonb_build_object(
+    'total_users',       (select count(*) from public.profiles),
+    'total_couples',     (select count(distinct user_id) from public.user_roles where role in ('couple_owner','couple_member')),
+    'wedding_accounts',  (select count(*) from public.weddings),
+    'active_subs',       (select count(*) from public.subscriptions where status = 'active'),
+    'trials',            (select count(*) from public.subscriptions where status = 'trialing'),
+    'expired',           (select count(*) from public.subscriptions where status = 'expired'),
+    'past_due',          (select count(*) from public.subscriptions where status = 'past_due'),
+    'new_registrations', (select count(*) from public.profiles where created_at > now() - interval '30 days'),
+    'mrr', (select coalesce(round(sum((case when s.billing_period = 'annual' then p.annual_price / 12 else p.monthly_price end) * (1 - s.discount_percent / 100.0)), 2), 0)
+            from public.subscriptions s join public.plans p on p.id = s.plan_id where s.status in ('active','past_due')),
+    'conversion_rate', (select round(100.0 * count(*) filter (where status = 'active') / nullif(count(*), 0), 1) from public.subscriptions)
+  );
+  out := out || jsonb_build_object('arr', round((out ->> 'mrr')::numeric * 12, 2));
+  out := out || jsonb_build_object(
+    'revenue', (select coalesce(jsonb_agg(jsonb_build_object('month', to_char(m, 'Mon YY'), 'value',
+                 coalesce((select sum(amount) from public.payments where status = 'paid' and date_trunc('month', paid_at) = m), 0)) order by m), '[]')
+                from generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m),
+    'registrations', (select coalesce(jsonb_agg(jsonb_build_object('month', to_char(m, 'Mon YY'), 'value',
+                 (select count(*) from public.profiles where date_trunc('month', created_at) = m)) order by m), '[]')
+                from generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m),
+    'subscription_growth', (select coalesce(jsonb_agg(jsonb_build_object('month', to_char(m, 'Mon YY'), 'value',
+                 (select count(*) from public.subscriptions where date_trunc('month', created_at) = m)) order by m), '[]')
+                from generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m),
+    'cancellations', (select coalesce(jsonb_agg(jsonb_build_object('month', to_char(m, 'Mon YY'), 'value',
+                 (select count(*) from public.subscriptions where date_trunc('month', cancelled_at) = m)) order by m), '[]')
+                from generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m),
+    'trial_conversion', (select coalesce(jsonb_agg(jsonb_build_object('month', to_char(m, 'Mon YY'),
+                 'trials', (select count(*) from public.subscription_events where to_status = 'trialing' and date_trunc('month', created_at) = m),
+                 'converted', (select count(*) from public.subscription_events where from_status = 'trialing' and to_status = 'active' and date_trunc('month', created_at) = m)) order by m), '[]')
+                from generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') m),
+    'plan_distribution', (select coalesce(jsonb_agg(jsonb_build_object('plan', p.name, 'value', (select count(*) from public.subscriptions s where s.plan_id = p.id and s.status in ('active','trialing','past_due'))) order by p.sort_order), '[]') from public.plans p)
+  );
+  return out;
+end; $$;
+revoke all on function public.admin_overview() from public;
+grant execute on function public.admin_overview() to authenticated;
+
+-- ################################################################
+-- ## migrations/004_couple_app.sql
+-- ################################################################
+-- EverAfter · Phase 4 · tenant-isolated couple app. Safe to re-run.
+-- Tenancy: every row carries wedding_id; RLS lets only members of that wedding in.
+-- Entitlements: plans.feature_keys + subscription state are checked INSIDE the database
+-- (has_feature / wedding_writable). The UI only mirrors them for convenience.
+
+-- ---------- weddings: extra columns ----------
+alter table public.weddings add column if not exists partner_one text not null default '';
+alter table public.weddings add column if not exists partner_two text not null default '';
+alter table public.weddings add column if not exists wedding_style text;
+alter table public.weddings add column if not exists estimated_guests integer;
+alter table public.weddings add column if not exists total_budget numeric(14,2) not null default 0;
+
+create table if not exists public.wedding_members (
+  wedding_id uuid not null references public.weddings (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  role text not null check (role in ('owner','partner','coordinator','checkin_staff')),
+  created_at timestamptz not null default now(),
+  primary key (wedding_id, user_id)
+);
+create index if not exists wedding_members_user_idx on public.wedding_members (user_id);
+alter table public.wedding_members enable row level security;
+
+-- ---------- helper functions ----------
+create or replace function public.try_uuid(t text) returns uuid language plpgsql immutable as $$
+begin return t::uuid; exception when others then return null; end; $$;
+
+create or replace function public.account_active() returns boolean
+language sql security definer stable set search_path = '' as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and status = 'active');
+$$;
+
+create or replace function public.is_wedding_member(w uuid, roles text[] default null) returns boolean
+language sql security definer stable set search_path = '' as $$
+  select public.account_active() and exists (
+    select 1 from public.wedding_members m
+    where m.wedding_id = w and m.user_id = auth.uid() and (roles is null or m.role = any (roles)));
+$$;
+create or replace function public.is_couple(w uuid) returns boolean
+language sql security definer stable set search_path = '' as $$
+  select public.is_wedding_member(w, array['owner','partner']);
+$$;
+
+-- Plans carry the feature keys that entitlement checks use.
+alter table public.plans add column if not exists feature_keys text[] not null default '{}';
+update public.plans set feature_keys = case id
+  when 'pro' then array['invitation','rsvp','qr_public','custom_url','reminders','meals']
+  when 'premium' then array['invitation','rsvp','qr_public','custom_url','reminders','meals','premium_templates','advanced_invitation','guest_qr','checkin','seating','coordinator','timeline','guestbook','photos']
+  else feature_keys end
+where feature_keys = '{}' and id in ('pro','premium');   -- DEVELOPMENT DEFAULTS; edit in Admin → Features & Limits
+
+-- May this wedding currently WRITE? (account active, wedding active, subscription in good standing / unexpired trial)
+create or replace function public.wedding_writable(w uuid) returns boolean
+language sql security definer stable set search_path = '' as $$
+  select exists (
+    select 1 from public.weddings wd
+    join public.profiles pr on pr.id = wd.owner_id and pr.status = 'active'
+    join public.subscriptions s on s.user_id = wd.owner_id
+    where wd.id = w and wd.status = 'active'
+      and (s.status in ('active','past_due') or (s.status = 'trialing' and coalesce(s.trial_ends_at, now()) > now())));
+$$;
+create or replace function public.has_feature(w uuid, k text) returns boolean
+language sql security definer stable set search_path = '' as $$
+  select public.wedding_writable(w) and exists (
+    select 1 from public.weddings wd
+    join public.subscriptions s on s.user_id = wd.owner_id
+    join public.plans p on p.id = s.plan_id
+    where wd.id = w and k = any (p.feature_keys));
+$$;
+revoke all on function public.wedding_writable(uuid), public.has_feature(uuid, text) from public;
+grant execute on function public.wedding_writable(uuid), public.has_feature(uuid, text) to anon, authenticated;
+grant execute on function public.is_wedding_member(uuid, text[]), public.is_couple(uuid), public.account_active() to authenticated;
+
+-- ---------- weddings policies + protections ----------
+drop policy if exists "weddings_owner_select" on public.weddings;
+drop policy if exists "weddings_member_select" on public.weddings;
+create policy "weddings_member_select" on public.weddings for select using (public.is_wedding_member(id, array['owner','partner','coordinator','checkin_staff']));
+drop policy if exists "weddings_couple_update" on public.weddings;
+create policy "weddings_couple_update" on public.weddings for update using (public.is_couple(id) and public.wedding_writable(id)) with check (public.is_couple(id));
+
+create or replace function public.protect_wedding_columns() returns trigger
+language plpgsql set search_path = '' as $$   -- SECURITY INVOKER on purpose: current_user must be the caller's role
+begin
+  if public.is_super_admin() then return new; end if;
+  if new.owner_id is distinct from old.owner_id or new.status is distinct from old.status or new.storage_bytes is distinct from old.storage_bytes
+     or new.guest_count is distinct from old.guest_count or new.last_activity_at is distinct from old.last_activity_at then
+    if current_user in ('postgres','service_role') then return new; end if;
+    raise exception 'protected column' using errcode = '42501';
+  end if;
+  if new.slug is distinct from old.slug then
+    if new.slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' or length(new.slug) not between 3 and 60 then raise exception 'invalid_slug'; end if;
+    if not public.has_feature(old.id, 'custom_url') then raise exception 'feature_not_in_plan:custom_url' using errcode = '42501'; end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists protect_wedding_columns on public.weddings;
+create trigger protect_wedding_columns before update on public.weddings for each row execute function public.protect_wedding_columns();
+
+drop policy if exists "wedding_members_select" on public.wedding_members;
+create policy "wedding_members_select" on public.wedding_members for select using (user_id = auth.uid() or public.is_couple(wedding_id));
+-- no client writes: membership changes go through add/remove_wedding_member()
+
+-- ---------- tenant tables ----------
+create table if not exists public.tasks (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  title text not null, category text not null default 'General', due_date date,
+  priority text not null default 'medium' check (priority in ('low','medium','high')),
+  status text not null default 'todo' check (status in ('todo','in_progress','done')),
+  assigned_to uuid references auth.users (id) on delete set null, notes text not null default '', created_at timestamptz not null default now());
+create table if not exists public.vendors (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  name text not null, category text not null default 'Other', contact_name text, email text, phone text,
+  quotation numeric(14,2) not null default 0, contract_path text,
+  booking_status text not null default 'inquiry' check (booking_status in ('inquiry','quoted','booked','confirmed','declined')),
+  deadline date, notes text not null default '', created_at timestamptz not null default now());
+create table if not exists public.vendor_payments (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  vendor_id uuid not null references public.vendors (id) on delete cascade, amount numeric(14,2) not null check (amount >= 0),
+  due_date date, paid_on date, note text not null default '', created_at timestamptz not null default now());
+create table if not exists public.budget_items (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  category text not null default 'Other', name text not null, estimated_cost numeric(14,2) not null default 0, actual_cost numeric(14,2) not null default 0,
+  paid_amount numeric(14,2) not null default 0, vendor_id uuid references public.vendors (id) on delete set null, payment_deadline date,
+  receipt_path text, notes text not null default '', created_at timestamptz not null default now());
+create table if not exists public.guest_groups (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  name text not null, side text not null default 'both' check (side in ('bride','groom','both')), created_at timestamptz not null default now());
+create table if not exists public.seating_tables (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  name text not null, capacity integer not null default 8 check (capacity between 1 and 50), sort integer not null default 0, created_at timestamptz not null default now());
+create table if not exists public.guests (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  group_id uuid references public.guest_groups (id) on delete set null, table_id uuid references public.seating_tables (id) on delete set null,
+  first_name text not null, last_name text not null default '', email text, phone text,
+  side text not null default 'both' check (side in ('bride','groom','both')),
+  plus_ones_allowed integer not null default 0 check (plus_ones_allowed between 0 and 10),
+  meal_preference text, dietary text,
+  invitation_status text not null default 'not_sent' check (invitation_status in ('not_sent','sent')),
+  rsvp_status text not null default 'pending' check (rsvp_status in ('pending','attending','declined')),
+  attending_count integer not null default 0, rsvp_message text, rsvp_answers jsonb not null default '{}'::jsonb, rsvp_at timestamptz,
+  token text not null unique default replace(gen_random_uuid()::text, '-', ''), created_at timestamptz not null default now());
+create index if not exists guests_wedding_idx on public.guests (wedding_id);
+create index if not exists guests_email_idx on public.guests (wedding_id, lower(email));
+create table if not exists public.rsvp_questions (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  question text not null, is_required boolean not null default false, sort integer not null default 0);
+create table if not exists public.timeline_events (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  start_time time not null, title text not null, description text not null default '', location text, responsible text, created_at timestamptz not null default now());
+create table if not exists public.wedding_websites (
+  wedding_id uuid primary key references public.weddings (id) on delete cascade,
+  template text not null default 'classic', content jsonb not null default '{}'::jsonb, theme jsonb not null default '{}'::jsonb,
+  rsvp_enabled boolean not null default true, rsvp_deadline timestamptz, open_party_max integer not null default 1 check (open_party_max between 1 and 10),
+  is_published boolean not null default false, updated_at timestamptz not null default now());
+create table if not exists public.guestbook_messages (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  author_name text not null, message text not null, is_approved boolean not null default true, created_at timestamptz not null default now());
+create table if not exists public.wedding_media (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  path text not null, kind text not null check (kind in ('gallery','guest_photo')), uploader_name text, is_approved boolean not null default true, created_at timestamptz not null default now());
+create table if not exists public.qr_passes (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  guest_id uuid not null unique references public.guests (id) on delete cascade,
+  token text not null unique default replace(gen_random_uuid()::text, '-', ''), authorized_count integer not null check (authorized_count >= 1),
+  checked_in_count integer not null default 0, last_checked_in_at timestamptz, created_at timestamptz not null default now(),
+  check (checked_in_count between 0 and authorized_count));
+create table if not exists public.check_ins (
+  id uuid primary key default gen_random_uuid(), wedding_id uuid not null references public.weddings (id) on delete cascade,
+  pass_id uuid not null references public.qr_passes (id) on delete cascade, count integer not null, staff_id uuid, created_at timestamptz not null default now());
+
+do $$ declare t text; gate text; rec record; begin
+  for rec in select * from (values
+    ('tasks',null),('vendors',null),('vendor_payments',null),('budget_items',null),('guest_groups',null),('guests',null),('rsvp_questions',null),
+    ('wedding_websites',null),('seating_tables','seating'),('timeline_events','timeline'),('guestbook_messages','guestbook'),('wedding_media','invitation')) as v(t, gate) loop
+    t := rec.t; gate := rec.gate;
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "%1$s_select" on public.%1$I', t);
+    execute format('create policy "%1$s_select" on public.%1$I for select using (public.is_wedding_member(wedding_id, array[''owner'',''partner'',''coordinator'']))', t);
+    execute format('drop policy if exists "%1$s_write" on public.%1$I', t);
+    execute format('create policy "%1$s_write" on public.%1$I for all using (public.is_couple(wedding_id) and %2$s) with check (public.is_couple(wedding_id) and %2$s)',
+                   t, case when gate is null then 'public.wedding_writable(wedding_id)' else format('public.has_feature(wedding_id, %L)', gate) end);
+  end loop;
+end $$;
+drop policy if exists "timeline_coordinator_write" on public.timeline_events;
+create policy "timeline_coordinator_write" on public.timeline_events for all
+  using (public.is_wedding_member(wedding_id, array['coordinator']) and public.has_feature(wedding_id, 'timeline') and public.has_feature(wedding_id, 'coordinator'))
+  with check (public.is_wedding_member(wedding_id, array['coordinator']) and public.has_feature(wedding_id, 'timeline') and public.has_feature(wedding_id, 'coordinator'));
+
+alter table public.qr_passes enable row level security;
+alter table public.check_ins enable row level security;
+drop policy if exists "qr_passes_select" on public.qr_passes;
+create policy "qr_passes_select" on public.qr_passes for select using (public.is_wedding_member(wedding_id, array['owner','partner','coordinator']));
+drop policy if exists "check_ins_select" on public.check_ins;
+create policy "check_ins_select" on public.check_ins for select using (public.is_wedding_member(wedding_id, array['owner','partner','coordinator']));
+-- qr_passes / check_ins are written only by the security-definer functions below.
+
+-- ---------- triggers ----------
+create or replace function public.enforce_guest_limit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare lim integer; cur integer; ok boolean;
+begin
+  select p.guest_limit into lim from public.weddings wd join public.subscriptions s on s.user_id = wd.owner_id join public.plans p on p.id = s.plan_id where wd.id = new.wedding_id;
+  if lim is not null then
+    select count(*) into cur from public.guests where wedding_id = new.wedding_id;
+    if cur >= lim then raise exception 'guest_limit_reached:%', lim using errcode = '42501'; end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists enforce_guest_limit on public.guests;
+create trigger enforce_guest_limit before insert on public.guests for each row execute function public.enforce_guest_limit();
+
+create or replace function public.sync_guest_count() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare w uuid := coalesce(new.wedding_id, old.wedding_id);
+begin
+  update public.weddings set guest_count = (select count(*) from public.guests where wedding_id = w), last_activity_at = now() where id = w;
+  return null;
+end; $$;
+drop trigger if exists sync_guest_count on public.guests;
+create trigger sync_guest_count after insert or delete on public.guests for each row execute function public.sync_guest_count();
+
+create or replace function public.touch_wedding() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin update public.weddings set last_activity_at = now() where id = coalesce(new.wedding_id, old.wedding_id); return null; end; $$;
+do $$ declare t text; begin foreach t in array array['tasks','budget_items','vendors','guests','wedding_websites'] loop
+  execute format('drop trigger if exists touch_wedding on public.%I', t);
+  execute format('create trigger touch_wedding after update on public.%I for each row execute function public.touch_wedding()', t);
+end loop; end $$;
+
+create or replace function public.guard_publish() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.updated_at := now();
+  if new.is_published and not public.has_feature(new.wedding_id, 'invitation') then raise exception 'feature_not_in_plan:invitation' using errcode = '42501'; end if;
+  if new.template in (select slug from public.invitation_templates where is_premium) and not public.has_feature(new.wedding_id, 'premium_templates') then
+    raise exception 'feature_not_in_plan:premium_templates' using errcode = '42501'; end if;
+  return new;
+end; $$;
+drop trigger if exists guard_publish on public.wedding_websites;
+create trigger guard_publish before insert or update on public.wedding_websites for each row execute function public.guard_publish();
+
+-- ---------- RPC: create workspace (onboarding) ----------
+create or replace function public.create_wedding(p_partner_one text, p_partner_two text, p_wedding_date date, p_venue text, p_style text,
+  p_guests integer, p_budget numeric, p_plan_id text, p_billing text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); wid uuid; base text; slug text; n integer := 1; plan public.plans; cname text;
+begin
+  if uid is null or not public.account_active() then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if exists (select 1 from public.wedding_members where user_id = uid and role = 'owner') then raise exception 'workspace_exists'; end if;
+  if length(trim(coalesce(p_partner_one,''))) < 1 or length(trim(coalesce(p_partner_two,''))) < 1 then raise exception 'names_required'; end if;
+  select * into plan from public.plans where id = p_plan_id and is_active;
+  if not found then raise exception 'plan_unavailable'; end if;
+  if p_billing not in ('monthly','annual') then raise exception 'invalid_billing'; end if;
+  cname := trim(p_partner_one) || ' & ' || trim(p_partner_two);
+  base := trim(both '-' from lower(regexp_replace(trim(p_partner_one) || '-and-' || trim(p_partner_two), '[^a-zA-Z0-9]+', '-', 'g')));
+  if length(base) < 3 then base := 'wedding'; end if;
+  slug := left(base, 50);
+  while exists (select 1 from public.weddings where weddings.slug = slug) loop n := n + 1; slug := left(base, 50) || '-' || n; end loop;
+  insert into public.weddings (owner_id, couple_name, partner_one, partner_two, wedding_date, venue, wedding_style, estimated_guests, total_budget, slug)
+  values (uid, cname, trim(p_partner_one), trim(p_partner_two), p_wedding_date, nullif(trim(p_venue), ''), p_style, p_guests, greatest(coalesce(p_budget, 0), 0), slug) returning id into wid;
+  insert into public.wedding_members (wedding_id, user_id, role) values (wid, uid, 'owner');
+  insert into public.subscriptions (user_id, wedding_id, plan_id, status, billing_period, trial_ends_at)
+  values (uid, wid, plan.id, 'trialing', p_billing, now() + make_interval(days => plan.trial_days))
+  on conflict (user_id) do update set wedding_id = excluded.wedding_id;
+  insert into public.wedding_websites (wedding_id, content) values (wid, jsonb_build_object('headline', cname, 'story', '', 'dress_code', '', 'gift_info', '', 'map_url', '', 'schedule', '[]'::jsonb, 'entourage', '[]'::jsonb));
+  insert into public.tasks (wedding_id, title, category, priority, due_date)
+  select wid, t.title, t.cat, t.pri, case when p_wedding_date is null then null else (p_wedding_date - (t.months * 30)) end
+  from (values
+    ('Set your wedding budget','Planning',12,'high'),('Draft the guest list','Planning',12,'high'),('Book the ceremony and reception venue','Venue',11,'high'),
+    ('Hire a wedding coordinator','Planning',10,'medium'),('Book the photographer and videographer','Vendors',10,'high'),('Choose the caterer and menu','Vendors',8,'high'),
+    ('Shop for the wedding dress and attire','Attire',8,'medium'),('Book florist','Vendors',7,'medium'),('Book band or DJ','Vendors',7,'medium'),
+    ('Create your digital invitation','Invitations',5,'high'),('Send invitations and collect RSVPs','Invitations',4,'high'),('Book hair and makeup','Vendors',4,'medium'),
+    ('Plan the honeymoon','Planning',4,'low'),('Arrange guest accommodation and transport','Logistics',3,'medium'),('Finalise the seating plan','Logistics',1,'medium'),
+    ('Confirm all vendors and final payments','Vendors',1,'high'),('Prepare the wedding-day timeline','Logistics',1,'high'),('Marriage licence and legal requirements','Legal',3,'high')
+  ) as t(title, cat, months, pri);
+  insert into public.budget_items (wedding_id, category, name, estimated_cost)
+  select wid, c, c, round(coalesce(p_budget, 0) * pct / 100.0, 2) from (values ('Venue',35),('Catering',30),('Photo & Video',10),('Attire',8),('Flowers & Decor',7),('Entertainment',5),('Other',5)) as b(c, pct);
+  return wid;
+end; $$;
+revoke all on function public.create_wedding(text, text, date, text, text, integer, numeric, text, text) from public;
+grant execute on function public.create_wedding(text, text, date, text, text, integer, numeric, text, text) to authenticated;
+
+-- ---------- RPC: entitlements, team, subscription ----------
+create or replace function public.my_entitlements(p_wedding uuid) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare r jsonb;
+begin
+  if not public.is_wedding_member(p_wedding) then raise exception 'forbidden' using errcode = '42501'; end if;
+  select jsonb_build_object('plan_id', p.id, 'plan_name', p.name, 'status', s.status, 'billing_period', s.billing_period, 'trial_ends_at', s.trial_ends_at, 'current_period_end', s.current_period_end,
+    'guest_limit', p.guest_limit, 'storage_limit_mb', p.storage_limit_mb, 'collaborator_limit', p.collaborator_limit, 'features', to_jsonb(p.feature_keys),
+    'writable', public.wedding_writable(p_wedding)) into r
+  from public.weddings wd join public.subscriptions s on s.user_id = wd.owner_id join public.plans p on p.id = s.plan_id where wd.id = p_wedding;
+  return r;
+end; $$;
+grant execute on function public.my_entitlements(uuid) to authenticated;
+
+create or replace function public.list_wedding_members(p_wedding uuid) returns table (user_id uuid, email text, full_name text, role text)
+language plpgsql security definer stable set search_path = '' as $$
+begin
+  if not public.is_wedding_member(p_wedding, array['owner','partner','coordinator']) then raise exception 'forbidden' using errcode = '42501'; end if;
+  return query select m.user_id, pr.email, pr.full_name, m.role from public.wedding_members m join public.profiles pr on pr.id = m.user_id where m.wedding_id = p_wedding order by m.created_at;
+end; $$;
+grant execute on function public.list_wedding_members(uuid) to authenticated;
+
+create or replace function public.add_wedding_member(p_wedding uuid, p_email text, p_role text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid; lim integer; cur integer; maprole text;
+begin
+  if not public.is_wedding_member(p_wedding, array['owner']) or not public.wedding_writable(p_wedding) then raise exception 'forbidden' using errcode = '42501'; end if;
+  if p_role not in ('partner','coordinator','checkin_staff') then raise exception 'invalid_role'; end if;
+  if p_role = 'coordinator' and not public.has_feature(p_wedding, 'coordinator') then raise exception 'feature_not_in_plan:coordinator' using errcode = '42501'; end if;
+  if p_role = 'checkin_staff' and not public.has_feature(p_wedding, 'checkin') then raise exception 'feature_not_in_plan:checkin' using errcode = '42501'; end if;
+  select id into uid from public.profiles where lower(email) = lower(trim(p_email));
+  if uid is null then raise exception 'user_not_found'; end if;
+  select p.collaborator_limit into lim from public.weddings wd join public.subscriptions s on s.user_id = wd.owner_id join public.plans p on p.id = s.plan_id where wd.id = p_wedding;
+  select count(*) into cur from public.wedding_members where wedding_id = p_wedding and role <> 'owner';
+  if lim is not null and cur >= lim and not exists (select 1 from public.wedding_members where wedding_id = p_wedding and user_id = uid) then raise exception 'collaborator_limit_reached:%', lim using errcode = '42501'; end if;
+  insert into public.wedding_members (wedding_id, user_id, role) values (p_wedding, uid, p_role) on conflict (wedding_id, user_id) do update set role = excluded.role where wedding_members.role <> 'owner';
+  maprole := case p_role when 'partner' then 'couple_member' else p_role end;
+  insert into public.user_roles (user_id, role) values (uid, maprole) on conflict do nothing;
+end; $$;
+grant execute on function public.add_wedding_member(uuid, text, text) to authenticated;
+
+create or replace function public.remove_wedding_member(p_wedding uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r text;
+begin
+  if not public.is_wedding_member(p_wedding, array['owner']) then raise exception 'forbidden' using errcode = '42501'; end if;
+  select role into r from public.wedding_members where wedding_id = p_wedding and user_id = p_user;
+  if r is null or r = 'owner' then raise exception 'cannot_remove'; end if;
+  delete from public.wedding_members where wedding_id = p_wedding and user_id = p_user;
+  if not exists (select 1 from public.wedding_members where user_id = p_user and role = r) then
+    delete from public.user_roles where user_id = p_user and role = case r when 'partner' then 'couple_member' else r end;
+  end if;
+end; $$;
+grant execute on function public.remove_wedding_member(uuid, uuid) to authenticated;
+
+create or replace function public.cancel_my_subscription() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.subscriptions set status = 'cancelled', cancelled_at = now() where user_id = auth.uid() and status <> 'cancelled';
+end; $$;  -- wedding data is never deleted on cancellation
+grant execute on function public.cancel_my_subscription() to authenticated;
+
+-- ---------- PUBLIC (no account) endpoints ----------
+create or replace function public.public_wedding(p_slug text) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare w public.weddings; ws public.wedding_websites;
+begin
+  select * into w from public.weddings where slug = p_slug and status = 'active';
+  if not found then return null; end if;
+  select * into ws from public.wedding_websites where wedding_id = w.id;
+  if not found or not ws.is_published or not public.has_feature(w.id, 'invitation') then return null; end if;
+  return jsonb_build_object('wedding_id', w.id, 'slug', w.slug, 'couple_name', w.couple_name, 'wedding_date', w.wedding_date, 'venue', w.venue,
+    'template', ws.template, 'content', ws.content, 'theme', ws.theme,
+    'rsvp_open', ws.rsvp_enabled and public.has_feature(w.id, 'rsvp') and (ws.rsvp_deadline is null or now() <= ws.rsvp_deadline),
+    'rsvp_deadline', ws.rsvp_deadline, 'open_party_max', ws.open_party_max,
+    'questions', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'question', q.question, 'required', q.is_required) order by q.sort, q.id), '[]') from public.rsvp_questions q where q.wedding_id = w.id),
+    'meals', public.has_feature(w.id, 'meals'), 'guestbook', public.has_feature(w.id, 'guestbook'), 'photos', public.has_feature(w.id, 'photos'),
+    'gallery', (select coalesce(jsonb_agg(m.path order by m.created_at), '[]') from public.wedding_media m where m.wedding_id = w.id and m.kind = 'gallery'));
+end; $$;
+grant execute on function public.public_wedding(text) to anon, authenticated;
+
+create or replace function public.get_my_rsvp(p_slug text, p_guest_token text) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare g public.guests; w uuid;
+begin
+  select id into w from public.weddings where slug = p_slug and status = 'active';
+  select * into g from public.guests where wedding_id = w and token = p_guest_token;
+  if not found then return null; end if;
+  return jsonb_build_object('first_name', g.first_name, 'last_name', g.last_name, 'plus_ones_allowed', g.plus_ones_allowed, 'rsvp_status', g.rsvp_status,
+    'attending_count', g.attending_count, 'meal_preference', g.meal_preference, 'dietary', g.dietary, 'rsvp_message', g.rsvp_message,
+    'pass_token', (select q.token from public.qr_passes q where q.guest_id = g.id));
+end; $$;
+grant execute on function public.get_my_rsvp(text, text) to anon, authenticated;
+
+create or replace function public.submit_rsvp(p_slug text, p_guest_token text, p_name text, p_email text, p_status text, p_count integer,
+  p_meal text, p_dietary text, p_message text, p_answers jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare w public.weddings; ws public.wedding_websites; g public.guests; pass public.qr_passes; cnt integer; fname text; lname text; parts text[];
+begin
+  select * into w from public.weddings where slug = p_slug and status = 'active';
+  if not found then raise exception 'not_found'; end if;
+  select * into ws from public.wedding_websites where wedding_id = w.id;
+  if not found or not ws.is_published or not ws.rsvp_enabled or not public.has_feature(w.id, 'rsvp') then raise exception 'rsvp_closed'; end if;
+  if ws.rsvp_deadline is not null and now() > ws.rsvp_deadline then raise exception 'rsvp_deadline_passed'; end if;
+  if p_status not in ('attending','declined') then raise exception 'invalid_status'; end if;
+  if length(coalesce(p_message,'')) > 1000 or length(coalesce(p_dietary,'')) > 300 or length(coalesce(p_meal,'')) > 100 or length(coalesce(p_name,'')) > 120 or length(coalesce(p_email,'')) > 200 then raise exception 'too_long'; end if;
+  if coalesce(p_guest_token, '') <> '' then
+    select * into g from public.guests where wedding_id = w.id and token = p_guest_token;
+    if not found then raise exception 'invalid_link'; end if;
+  else
+    if length(trim(coalesce(p_name, ''))) < 2 then raise exception 'name_required'; end if;
+    if coalesce(p_email, '') <> '' then select * into g from public.guests where wedding_id = w.id and lower(email) = lower(trim(p_email)) limit 1; end if;
+    if g.id is null then
+      parts := regexp_split_to_array(trim(p_name), '\s+');
+      fname := parts[1]; lname := coalesce(nullif(array_to_string(parts[2:array_length(parts, 1)], ' '), ''), '');
+      insert into public.guests (wedding_id, first_name, last_name, email, plus_ones_allowed, invitation_status)
+      values (w.id, fname, lname, nullif(trim(coalesce(p_email, '')), ''), ws.open_party_max - 1, 'sent') returning * into g;
+    end if;
+  end if;
+  cnt := case when p_status = 'attending' then greatest(1, least(coalesce(p_count, 1), 1 + g.plus_ones_allowed)) else 0 end;
+  update public.guests set rsvp_status = p_status, attending_count = cnt, rsvp_at = now(),
+    meal_preference = case when public.has_feature(w.id, 'meals') then nullif(trim(coalesce(p_meal, '')), '') else meal_preference end,
+    dietary = nullif(trim(coalesce(p_dietary, '')), ''), rsvp_message = nullif(trim(coalesce(p_message, '')), ''), rsvp_answers = coalesce(p_answers, '{}'::jsonb)
+  where id = g.id returning * into g;
+  if p_status = 'attending' and public.has_feature(w.id, 'guest_qr') then
+    insert into public.qr_passes (wedding_id, guest_id, authorized_count) values (w.id, g.id, cnt)
+    on conflict (guest_id) do update set authorized_count = greatest(excluded.authorized_count, public.qr_passes.checked_in_count, 1)
+    returning * into pass;
+  end if;
+  return jsonb_build_object('guest_token', g.token, 'status', g.rsvp_status, 'count', g.attending_count, 'pass_token', pass.token);
+end; $$;
+grant execute on function public.submit_rsvp(text, text, text, text, text, integer, text, text, text, jsonb) to anon, authenticated;
+
+create or replace function public.get_guest_pass(p_slug text, p_token text) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare r jsonb;
+begin
+  select jsonb_build_object('couple_name', w.couple_name, 'wedding_date', w.wedding_date, 'venue', w.venue, 'guest_name', trim(g.first_name || ' ' || g.last_name),
+    'authorized_count', q.authorized_count, 'token', q.token) into r
+  from public.qr_passes q join public.guests g on g.id = q.guest_id join public.weddings w on w.id = q.wedding_id
+  where w.slug = p_slug and q.token = p_token and w.status = 'active' and public.has_feature(w.id, 'guest_qr');
+  return r;
+end; $$;
+grant execute on function public.get_guest_pass(text, text) to anon, authenticated;
+
+create or replace function public.list_guestbook(p_slug text) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare w uuid;
+begin
+  select id into w from public.weddings where slug = p_slug and status = 'active';
+  if w is null or not public.has_feature(w, 'guestbook') then return '[]'::jsonb; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('name', author_name, 'message', message, 'at', created_at) order by created_at desc), '[]') from (select * from public.guestbook_messages where wedding_id = w and is_approved order by created_at desc limit 100) m);
+end; $$;
+grant execute on function public.list_guestbook(text) to anon, authenticated;
+
+create or replace function public.post_guestbook(p_slug text, p_name text, p_message text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare w uuid;
+begin
+  select id into w from public.weddings where slug = p_slug and status = 'active';
+  if w is null or not public.has_feature(w, 'guestbook') then raise exception 'guestbook_closed'; end if;
+  if length(trim(coalesce(p_name,''))) < 1 or length(trim(coalesce(p_message,''))) < 1 or length(p_name) > 80 or length(p_message) > 1000 then raise exception 'invalid_message'; end if;
+  insert into public.guestbook_messages (wedding_id, author_name, message) values (w, trim(p_name), trim(p_message));
+end; $$;
+grant execute on function public.post_guestbook(text, text, text) to anon, authenticated;
+
+create or replace function public.register_guest_photo(p_slug text, p_path text, p_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare w uuid;
+begin
+  select id into w from public.weddings where slug = p_slug and status = 'active';
+  if w is null or not public.has_feature(w, 'photos') then raise exception 'photos_closed'; end if;
+  if split_part(p_path, '/', 1) <> w::text or split_part(p_path, '/', 2) <> 'guest' then raise exception 'invalid_path'; end if;
+  insert into public.wedding_media (wedding_id, path, kind, uploader_name) values (w, p_path, 'guest_photo', left(coalesce(p_name, ''), 80));
+end; $$;
+grant execute on function public.register_guest_photo(text, text, text) to anon, authenticated;
+
+-- ---------- QR check-in (authorised staff only; atomic, duplicate-safe) ----------
+create or replace function public.lookup_pass(p_token text) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare q public.qr_passes; g public.guests; gname text;
+begin
+  select * into q from public.qr_passes where token = p_token;
+  if not found then return jsonb_build_object('result', 'invalid'); end if;
+  if not public.is_wedding_member(q.wedding_id, array['owner','partner','coordinator','checkin_staff']) or not public.has_feature(q.wedding_id, 'checkin') then raise exception 'forbidden' using errcode = '42501'; end if;
+  select * into g from public.guests where id = q.guest_id;
+  select name into gname from public.guest_groups where id = g.group_id;
+  return jsonb_build_object('result', 'found', 'guest_name', trim(g.first_name || ' ' || g.last_name), 'group', gname, 'authorized', q.authorized_count,
+    'checked_in', q.checked_in_count, 'remaining', q.authorized_count - q.checked_in_count, 'table_id', g.table_id);
+end; $$;
+grant execute on function public.lookup_pass(text) to authenticated;
+
+create or replace function public.check_in_guest(p_token text, p_count integer default 1) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare q public.qr_passes; g public.guests;
+begin
+  if coalesce(p_count, 0) < 1 then raise exception 'invalid_count'; end if;
+  select * into q from public.qr_passes where token = p_token;
+  if not found then return jsonb_build_object('result', 'invalid'); end if;
+  if not public.is_wedding_member(q.wedding_id, array['owner','partner','coordinator','checkin_staff']) or not public.has_feature(q.wedding_id, 'checkin') then raise exception 'forbidden' using errcode = '42501'; end if;
+  update public.qr_passes set checked_in_count = checked_in_count + p_count, last_checked_in_at = now()
+  where id = q.id and checked_in_count + p_count <= authorized_count returning * into q;   -- atomic: concurrent scans cannot over-admit
+  if not found then
+    select * into q from public.qr_passes where token = p_token;
+    return jsonb_build_object('result', 'already_checked_in', 'authorized', q.authorized_count, 'checked_in', q.checked_in_count, 'remaining', q.authorized_count - q.checked_in_count);
+  end if;
+  insert into public.check_ins (wedding_id, pass_id, count, staff_id) values (q.wedding_id, q.id, p_count, auth.uid());
+  select * into g from public.guests where id = q.guest_id;
+  return jsonb_build_object('result', 'ok', 'guest_name', trim(g.first_name || ' ' || g.last_name), 'authorized', q.authorized_count, 'checked_in', q.checked_in_count, 'remaining', q.authorized_count - q.checked_in_count);
+end; $$;
+grant execute on function public.check_in_guest(text, integer) to authenticated;
+
+-- ---------- Storage ----------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+  ('wedding-media', 'wedding-media', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif']),
+  ('wedding-private', 'wedding-private', false, 10485760, array['image/jpeg','image/png','image/webp','application/pdf'])
+on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types, public = excluded.public;
+
+drop policy if exists "wm_read" on storage.objects;
+create policy "wm_read" on storage.objects for select using (bucket_id = 'wedding-media');
+drop policy if exists "wm_couple_write" on storage.objects;
+create policy "wm_couple_write" on storage.objects for insert to authenticated
+  with check (bucket_id = 'wedding-media' and public.is_couple(public.try_uuid((storage.foldername(name))[1])) and public.has_feature(public.try_uuid((storage.foldername(name))[1]), 'invitation'));
+drop policy if exists "wm_guest_photo" on storage.objects;
+create policy "wm_guest_photo" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'wedding-media' and (storage.foldername(name))[2] = 'guest' and public.has_feature(public.try_uuid((storage.foldername(name))[1]), 'photos'));
+drop policy if exists "wm_couple_delete" on storage.objects;
+create policy "wm_couple_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'wedding-media' and public.is_couple(public.try_uuid((storage.foldername(name))[1])));
+drop policy if exists "wp_member_all" on storage.objects;
+create policy "wp_member_all" on storage.objects for all to authenticated
+  using (bucket_id = 'wedding-private' and public.is_couple(public.try_uuid((storage.foldername(name))[1])))
+  with check (bucket_id = 'wedding-private' and public.is_couple(public.try_uuid((storage.foldername(name))[1])) and public.wedding_writable(public.try_uuid((storage.foldername(name))[1])));
+
+-- ################################################################
+-- ## migrations/005_integrations.sql
+-- ################################################################
+-- EverAfter · Phase 5 · payments, email queue, abuse limits, storage tracking. Safe to re-run.
+-- Functions marked SERVICE-ONLY are executable solely by the service_role key (edge functions / cron),
+-- never by browsers. Webhooks are verified in the edge functions BEFORE they call these.
+
+-- ---------- schema additions ----------
+alter table public.subscriptions add column if not exists provider text check (provider in ('xendit','stripe','manual'));
+alter table public.subscriptions add column if not exists provider_customer_id text;
+alter table public.subscriptions add column if not exists provider_subscription_id text;
+alter table public.subscriptions add column if not exists grace_until timestamptz;
+alter table public.subscriptions add column if not exists trial_notice_sent_at timestamptz;
+alter table public.payments add column if not exists plan_id text;
+alter table public.payments add column if not exists billing_period text;
+alter table public.payments add column if not exists promo_code text;
+create unique index if not exists payments_provider_ref_uq on public.payments (provider, provider_ref) where provider_ref is not null;
+create sequence if not exists public.invoice_seq;
+alter table public.guests add column if not exists last_reminded_at timestamptz;
+
+create table if not exists public.email_queue (
+  id uuid primary key default gen_random_uuid(),
+  to_email text not null, template text not null, data jsonb not null default '{}'::jsonb,
+  user_id uuid, wedding_id uuid,
+  status text not null default 'pending' check (status in ('pending','sending','sent','dead')),
+  attempts integer not null default 0, last_error text,
+  scheduled_for timestamptz not null default now(), locked_at timestamptz,
+  created_at timestamptz not null default now(), sent_at timestamptz);
+create index if not exists email_queue_due_idx on public.email_queue (status, scheduled_for);
+alter table public.email_queue enable row level security;
+drop policy if exists "email_queue_admin_select" on public.email_queue;
+create policy "email_queue_admin_select" on public.email_queue for select using (public.is_super_admin());
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade,
+  wedding_id uuid references public.weddings (id) on delete cascade, type text not null, title text not null, body text not null default '',
+  read_at timestamptz, created_at timestamptz not null default now());
+create index if not exists notifications_user_idx on public.notifications (user_id, created_at desc);
+alter table public.notifications enable row level security;
+drop policy if exists "notifications_own_select" on public.notifications;
+create policy "notifications_own_select" on public.notifications for select using (user_id = auth.uid());
+drop policy if exists "notifications_own_update" on public.notifications;
+create policy "notifications_own_update" on public.notifications for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create table if not exists public.rate_limits (
+  key text not null, window_start timestamptz not null, hits integer not null default 0, primary key (key, window_start));
+alter table public.rate_limits enable row level security;   -- no policies: internal only
+
+-- ---------- rate limiting for public endpoints ----------
+create or replace function public.client_ip() returns text language sql stable set search_path = '' as $$
+  select coalesce(nullif(split_part(coalesce(nullif(nullif(current_setting('request.headers', true), '')::json ->> 'cf-connecting-ip', ''),
+                                              nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for'), ',', 1), ''), 'unknown');
+$$;
+create or replace function public.rate_limit(p_key text, p_max integer, p_seconds integer) returns void
+language plpgsql security definer set search_path = '' as $$
+declare ws timestamptz := to_timestamp(floor(extract(epoch from now()) / p_seconds) * p_seconds); c integer;
+begin
+  insert into public.rate_limits (key, window_start, hits) values (p_key, ws, 1)
+  on conflict (key, window_start) do update set hits = public.rate_limits.hits + 1 returning hits into c;
+  if c > p_max then raise exception 'rate_limited' using errcode = 'P0001'; end if;
+end; $$;
+revoke all on function public.rate_limit(text, integer, integer) from public, anon, authenticated;
+
+-- ---------- email queue helpers ----------
+create or replace function public.enqueue_email(p_to text, p_template text, p_data jsonb, p_user uuid default null, p_wedding uuid default null, p_when timestamptz default now()) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(trim(p_to), '') = '' then return; end if;
+  insert into public.email_queue (to_email, template, data, user_id, wedding_id, scheduled_for) values (lower(trim(p_to)), p_template, coalesce(p_data, '{}'), p_user, p_wedding, p_when);
+end; $$;
+revoke all on function public.enqueue_email(text, text, jsonb, uuid, uuid, timestamptz) from public, anon, authenticated;
+grant execute on function public.enqueue_email(text, text, jsonb, uuid, uuid, timestamptz) to service_role;   -- SERVICE-ONLY
+
+create or replace function public.claim_emails(p_limit integer default 25) returns setof public.email_queue
+language sql security definer set search_path = '' as $$
+  with c as (select id from public.email_queue
+             where attempts < 5 and scheduled_for <= now() and (status = 'pending' or (status = 'sending' and locked_at < now() - interval '10 minutes'))
+             order by created_at limit p_limit for update skip locked)
+  update public.email_queue q set status = 'sending', attempts = q.attempts + 1, locked_at = now() from c where q.id = c.id returning q.*;
+$$;
+create or replace function public.finish_email(p_id uuid, p_ok boolean, p_error text default null) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_ok then update public.email_queue set status = 'sent', sent_at = now(), last_error = null where id = p_id;
+  else update public.email_queue set status = case when attempts >= 5 then 'dead' else 'pending' end, last_error = left(p_error, 500), scheduled_for = now() + make_interval(mins => attempts * 10) where id = p_id; end if;
+end; $$;
+revoke all on function public.claim_emails(integer), public.finish_email(uuid, boolean, text) from public, anon, authenticated;
+grant execute on function public.claim_emails(integer), public.finish_email(uuid, boolean, text) to service_role;   -- SERVICE-ONLY
+
+-- Welcome email when a workspace is created.
+create or replace function public.queue_welcome() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare e text; n text; c text;
+begin
+  if new.role <> 'owner' then return new; end if;
+  select email, coalesce(nullif(first_name, ''), full_name) into e, n from public.profiles where id = new.user_id;
+  select couple_name into c from public.weddings where id = new.wedding_id;
+  perform public.enqueue_email(e, 'welcome', jsonb_build_object('name', n, 'couple', c), new.user_id, new.wedding_id);
+  return new;
+end; $$;
+drop trigger if exists queue_welcome on public.wedding_members;
+create trigger queue_welcome after insert on public.wedding_members for each row execute function public.queue_welcome();
+
+-- ---------- entitlements: grace period + provider info ----------
+create or replace function public.wedding_writable(w uuid) returns boolean
+language sql security definer stable set search_path = '' as $$
+  select exists (
+    select 1 from public.weddings wd
+    join public.profiles pr on pr.id = wd.owner_id and pr.status = 'active'
+    join public.subscriptions s on s.user_id = wd.owner_id
+    where wd.id = w and wd.status = 'active'
+      and (s.status = 'active'
+        or (s.status = 'past_due' and coalesce(s.grace_until, now() + interval '1 day') > now())
+        or (s.status = 'trialing' and coalesce(s.trial_ends_at, now()) > now())));
+$$;
+
+create or replace function public.my_entitlements(p_wedding uuid) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare r jsonb;
+begin
+  if not public.is_wedding_member(p_wedding) then raise exception 'forbidden' using errcode = '42501'; end if;
+  select jsonb_build_object('plan_id', p.id, 'plan_name', p.name, 'status', s.status, 'billing_period', s.billing_period, 'trial_ends_at', s.trial_ends_at, 'current_period_end', s.current_period_end,
+    'grace_until', s.grace_until, 'provider', s.provider, 'discount_percent', s.discount_percent,
+    'guest_limit', p.guest_limit, 'storage_limit_mb', p.storage_limit_mb, 'collaborator_limit', p.collaborator_limit, 'features', to_jsonb(p.feature_keys),
+    'writable', public.wedding_writable(p_wedding)) into r
+  from public.weddings wd join public.subscriptions s on s.user_id = wd.owner_id join public.plans p on p.id = s.plan_id where wd.id = p_wedding;
+  return r;
+end; $$;
+
+create or replace function public.cancel_my_subscription() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.subscriptions where user_id = auth.uid() and provider_subscription_id is not null and status <> 'cancelled') then
+    raise exception 'use_cancel_function';   -- provider-billed subscriptions must be cancelled at the provider too
+  end if;
+  update public.subscriptions set status = 'cancelled', cancelled_at = now() where user_id = auth.uid() and status <> 'cancelled';
+end; $$;
+
+-- ---------- promo codes ----------
+create or replace function public.validate_promo(p_code text, p_plan text) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare pct integer;
+begin
+  if auth.uid() is not null then perform public.rate_limit('promo:' || auth.uid(), 20, 3600); end if;
+  select discount_percent into pct from public.promo_codes
+  where upper(code) = upper(trim(p_code)) and is_active and (expires_at is null or expires_at > now())
+    and (max_redemptions is null or redeemed_count < max_redemptions) and (plan_id is null or plan_id = p_plan);
+  return pct;
+end; $$;
+revoke all on function public.validate_promo(text, text) from public, anon;
+grant execute on function public.validate_promo(text, text) to authenticated, service_role;
+
+-- ---------- payments (SERVICE-ONLY) ----------
+create or replace function public.apply_payment(p_user uuid, p_plan text, p_billing text, p_amount numeric, p_currency text, p_provider text, p_ref text,
+  p_promo text, p_customer text, p_provider_sub text, p_renewal boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare pid uuid; sid uuid; inv text; pct integer := 0; end_at timestamptz; e text; n text; plan_name text;
+begin
+  -- idempotent: a payment already marked paid is never applied twice
+  update public.payments set status = 'paid', paid_at = now() where provider = p_provider and provider_ref = p_ref and status <> 'paid' returning id into pid;
+  if pid is null then
+    if exists (select 1 from public.payments where provider = p_provider and provider_ref = p_ref) then return jsonb_build_object('duplicate', true); end if;
+    insert into public.payments (user_id, amount, currency, status, provider, provider_ref, paid_at, plan_id, billing_period, promo_code)
+    values (p_user, p_amount, p_currency, 'paid', p_provider, p_ref, now(), p_plan, p_billing, p_promo) returning id into pid;
+  end if;
+  update public.payments set invoice_number = coalesce(invoice_number, 'EA-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('public.invoice_seq')::text, 6, '0')), amount = p_amount
+  where id = pid returning invoice_number into inv;
+
+  if p_promo is not null then
+    select discount_percent into pct from public.promo_codes where upper(code) = upper(p_promo);
+    update public.promo_codes set redeemed_count = redeemed_count + 1 where upper(code) = upper(p_promo) and (max_redemptions is null or redeemed_count < max_redemptions);
+  end if;
+  select name into plan_name from public.plans where id = p_plan;
+  select current_period_end into end_at from public.subscriptions where user_id = p_user;
+  end_at := greatest(coalesce(end_at, now()), now()) + case when p_billing = 'annual' then interval '1 year' else interval '1 month' end;
+
+  insert into public.subscriptions (user_id, plan_id, status, billing_period, current_period_end, provider, provider_customer_id, provider_subscription_id, discount_percent)
+  values (p_user, p_plan, 'active', p_billing, end_at, p_provider, p_customer, p_provider_sub, coalesce(pct, 0))
+  on conflict (user_id) do update set plan_id = excluded.plan_id, status = 'active', billing_period = excluded.billing_period, current_period_end = excluded.current_period_end,
+    trial_ends_at = null, cancelled_at = null, grace_until = null, provider = excluded.provider,
+    provider_customer_id = coalesce(excluded.provider_customer_id, public.subscriptions.provider_customer_id),
+    provider_subscription_id = coalesce(excluded.provider_subscription_id, public.subscriptions.provider_subscription_id),
+    discount_percent = case when p_promo is not null then excluded.discount_percent else public.subscriptions.discount_percent end
+  returning id into sid;
+  update public.payments set subscription_id = sid where id = pid;
+
+  select email, coalesce(nullif(first_name, ''), full_name) into e, n from public.profiles where id = p_user;
+  perform public.enqueue_email(e, case when p_renewal then 'subscription_renewal' else 'payment_receipt' end,
+    jsonb_build_object('name', n, 'plan', plan_name, 'amount', p_amount, 'currency', p_currency, 'invoice', inv, 'period_end', end_at, 'billing', p_billing), p_user);
+  return jsonb_build_object('ok', true, 'invoice', inv);
+end; $$;
+
+create or replace function public.apply_payment_failure(p_user uuid, p_provider text, p_ref text, p_amount numeric default 0) returns void
+language plpgsql security definer set search_path = '' as $$
+declare e text; n text; g timestamptz := now() + interval '7 days'; pn text;
+begin
+  insert into public.payments (user_id, amount, currency, status, provider, provider_ref) values (p_user, coalesce(p_amount, 0), 'PHP', 'failed', p_provider, p_ref)
+  on conflict (provider, provider_ref) where provider_ref is not null do update set status = 'failed' where public.payments.status <> 'paid';
+  update public.subscriptions set status = 'past_due', grace_until = coalesce(grace_until, g) where user_id = p_user and status in ('active', 'past_due');
+  select email, coalesce(nullif(first_name, ''), full_name) into e, n from public.profiles where id = p_user;
+  perform public.enqueue_email(e, 'payment_failed', jsonb_build_object('name', n, 'grace_until', g), p_user);
+end; $$;
+
+create or replace function public.provider_cancelled(p_user uuid) returns void
+language sql security definer set search_path = '' as $$
+  update public.subscriptions set status = 'cancelled', cancelled_at = now() where user_id = p_user and status <> 'cancelled';
+$$;
+revoke all on function public.apply_payment(uuid, text, text, numeric, text, text, text, text, text, text, boolean), public.apply_payment_failure(uuid, text, text, numeric), public.provider_cancelled(uuid) from public, anon, authenticated;
+grant execute on function public.apply_payment(uuid, text, text, numeric, text, text, text, text, text, text, boolean), public.apply_payment_failure(uuid, text, text, numeric), public.provider_cancelled(uuid) to service_role;   -- SERVICE-ONLY
+
+-- ---------- lifecycle / cron jobs (SERVICE-ONLY) ----------
+create or replace function public.process_subscription_lifecycle() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare r record; trial_notices integer := 0; trials_expired integer := 0; past_due integer := 0; expired integer := 0;
+begin
+  for r in update public.subscriptions s set trial_notice_sent_at = now() where status = 'trialing' and trial_ends_at between now() and now() + interval '3 days' and trial_notice_sent_at is null returning s.user_id, s.trial_ends_at loop
+    perform public.enqueue_email((select email from public.profiles where id = r.user_id), 'trial_ending', jsonb_build_object('ends', r.trial_ends_at), r.user_id); trial_notices := trial_notices + 1;
+  end loop;
+  for r in update public.subscriptions set status = 'expired' where status = 'trialing' and trial_ends_at <= now() returning user_id loop
+    perform public.enqueue_email((select email from public.profiles where id = r.user_id), 'trial_expired', '{}', r.user_id); trials_expired := trials_expired + 1;
+  end loop;
+  for r in update public.subscriptions set status = 'past_due', grace_until = coalesce(grace_until, now() + interval '7 days') where status = 'active' and current_period_end < now() - interval '1 day' returning user_id, grace_until loop
+    perform public.enqueue_email((select email from public.profiles where id = r.user_id), 'payment_failed', jsonb_build_object('grace_until', r.grace_until), r.user_id); past_due := past_due + 1;
+  end loop;
+  for r in update public.subscriptions set status = 'expired' where status = 'past_due' and grace_until < now() returning user_id loop
+    perform public.enqueue_email((select email from public.profiles where id = r.user_id), 'subscription_expired', '{}', r.user_id); expired := expired + 1;
+  end loop;
+  delete from public.rate_limits where window_start < now() - interval '2 days';
+  return jsonb_build_object('trial_notices', trial_notices, 'trials_expired', trials_expired, 'past_due', past_due, 'expired', expired);
+end; $$;
+
+create or replace function public.queue_rsvp_reminders() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare n integer := 0; r record;
+begin
+  for r in select g.id, g.email, g.first_name, g.token, w.slug, w.couple_name, w.id as wid, ws.rsvp_deadline
+           from public.guests g join public.weddings w on w.id = g.wedding_id join public.wedding_websites ws on ws.wedding_id = w.id
+           where g.email is not null and g.invitation_status = 'sent' and g.rsvp_status = 'pending'
+             and (g.last_reminded_at is null or g.last_reminded_at < now() - interval '7 days')
+             and ws.is_published and ws.rsvp_enabled and (ws.rsvp_deadline is null or (ws.rsvp_deadline > now() and ws.rsvp_deadline < now() + interval '14 days'))
+             and public.has_feature(w.id, 'reminders') and public.has_feature(w.id, 'rsvp')
+           limit 500 loop
+    perform public.enqueue_email(r.email, 'rsvp_reminder', jsonb_build_object('guest', r.first_name, 'couple', r.couple_name, 'slug', r.slug, 'token', r.token, 'deadline', r.rsvp_deadline), null, r.wid);
+    update public.guests set last_reminded_at = now() where id = r.id; n := n + 1;
+  end loop;
+  return n;
+end; $$;
+
+-- Xendit has no auto-recurring here: renewal invoices are created 3 days before the period ends.
+create or replace function public.renewals_due() returns table (user_id uuid, plan_id text, billing_period text, amount numeric, email text, name text)
+language sql security definer stable set search_path = '' as $$
+  select s.user_id, s.plan_id, s.billing_period,
+         round((case when s.billing_period = 'annual' then p.annual_price else p.monthly_price end) * (1 - s.discount_percent / 100.0), 2),
+         pr.email, coalesce(nullif(pr.first_name, ''), pr.full_name)
+  from public.subscriptions s join public.plans p on p.id = s.plan_id join public.profiles pr on pr.id = s.user_id
+  where s.provider = 'xendit' and s.status in ('active', 'past_due') and s.current_period_end between now() - interval '2 days' and now() + interval '3 days'
+    and not exists (select 1 from public.payments x where x.user_id = s.user_id and x.provider = 'xendit' and x.status = 'pending' and x.created_at > now() - interval '5 days');
+$$;
+
+create or replace function public.recalc_storage(p_wedding uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.weddings w set storage_bytes = coalesce((select sum((o.metadata ->> 'size')::bigint) from storage.objects o
+    where o.bucket_id in ('wedding-media', 'wedding-private') and (storage.foldername(o.name))[1] = w.id::text), 0)
+  where p_wedding is null or w.id = p_wedding;
+end; $$;
+revoke all on function public.process_subscription_lifecycle(), public.queue_rsvp_reminders(), public.renewals_due(), public.recalc_storage(uuid) from public, anon, authenticated;
+grant execute on function public.process_subscription_lifecycle(), public.queue_rsvp_reminders(), public.renewals_due(), public.recalc_storage(uuid) to service_role;   -- SERVICE-ONLY
+
+create or replace function public.refresh_my_storage(p_wedding uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_couple(p_wedding) then raise exception 'forbidden' using errcode = '42501'; end if;
+  perform public.rate_limit('storage:' || auth.uid(), 120, 3600);
+  perform public.recalc_storage(p_wedding);
+end; $$;
+grant execute on function public.refresh_my_storage(uuid) to authenticated;
+
+create or replace function public.storage_within_limit(w uuid) returns boolean
+language sql security definer stable set search_path = '' as $$
+  select coalesce((select p.storage_limit_mb is null or wd.storage_bytes < p.storage_limit_mb::bigint * 1048576
+    from public.weddings wd join public.subscriptions s on s.user_id = wd.owner_id join public.plans p on p.id = s.plan_id where wd.id = w), false);
+$$;
+grant execute on function public.storage_within_limit(uuid) to anon, authenticated;
+
+drop policy if exists "wm_couple_write" on storage.objects;
+create policy "wm_couple_write" on storage.objects for insert to authenticated
+  with check (bucket_id = 'wedding-media' and public.is_couple(public.try_uuid((storage.foldername(name))[1])) and public.has_feature(public.try_uuid((storage.foldername(name))[1]), 'invitation') and public.storage_within_limit(public.try_uuid((storage.foldername(name))[1])));
+drop policy if exists "wm_guest_photo" on storage.objects;
+create policy "wm_guest_photo" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'wedding-media' and (storage.foldername(name))[2] = 'guest' and public.has_feature(public.try_uuid((storage.foldername(name))[1]), 'photos') and public.storage_within_limit(public.try_uuid((storage.foldername(name))[1])));
+drop policy if exists "wp_member_all" on storage.objects;
+create policy "wp_member_all" on storage.objects for all to authenticated
+  using (bucket_id = 'wedding-private' and public.is_couple(public.try_uuid((storage.foldername(name))[1])))
+  with check (bucket_id = 'wedding-private' and public.is_couple(public.try_uuid((storage.foldername(name))[1])) and public.wedding_writable(public.try_uuid((storage.foldername(name))[1])) and public.storage_within_limit(public.try_uuid((storage.foldername(name))[1])));
+
+-- ---------- invitations by email ----------
+create or replace function public.queue_invitations(p_wedding uuid, p_only_unsent boolean default true) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare n integer := 0; r record; w public.weddings;
+begin
+  if not public.is_couple(p_wedding) or not public.has_feature(p_wedding, 'invitation') then raise exception 'feature_not_in_plan:invitation' using errcode = '42501'; end if;
+  if not exists (select 1 from public.wedding_websites where wedding_id = p_wedding and is_published) then raise exception 'not_published'; end if;
+  perform public.rate_limit('invite:' || p_wedding, 5000, 86400);
+  select * into w from public.weddings where id = p_wedding;
+  for r in select * from public.guests where wedding_id = p_wedding and email is not null and (not p_only_unsent or invitation_status = 'not_sent') loop
+    perform public.enqueue_email(r.email, 'invitation_sent', jsonb_build_object('guest', r.first_name, 'couple', w.couple_name, 'date', w.wedding_date, 'venue', w.venue, 'slug', w.slug, 'token', r.token), null, p_wedding);
+    update public.guests set invitation_status = 'sent' where id = r.id; n := n + 1;
+  end loop;
+  return n;
+end; $$;
+grant execute on function public.queue_invitations(uuid, boolean) to authenticated;
+
+-- ---------- public endpoints: add rate limits, emails, notifications ----------
+create or replace function public.submit_rsvp(p_slug text, p_guest_token text, p_name text, p_email text, p_status text, p_count integer,
+  p_meal text, p_dietary text, p_message text, p_answers jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare w public.weddings; ws public.wedding_websites; g public.guests; pass public.qr_passes; cnt integer; fname text; lname text; parts text[];
+begin
+  perform public.rate_limit('rsvp:' || public.client_ip() || ':' || left(coalesce(p_slug, ''), 60), 30, 3600);
+  select * into w from public.weddings where slug = p_slug and status = 'active';
+  if not found then raise exception 'not_found'; end if;
+  select * into ws from public.wedding_websites where wedding_id = w.id;
+  if not found or not ws.is_published or not ws.rsvp_enabled or not public.has_feature(w.id, 'rsvp') then raise exception 'rsvp_closed'; end if;
+  if ws.rsvp_deadline is not null and now() > ws.rsvp_deadline then raise exception 'rsvp_deadline_passed'; end if;
+  if p_status not in ('attending','declined') then raise exception 'invalid_status'; end if;
+  if length(coalesce(p_message,'')) > 1000 or length(coalesce(p_dietary,'')) > 300 or length(coalesce(p_meal,'')) > 100 or length(coalesce(p_name,'')) > 120 or length(coalesce(p_email,'')) > 200 then raise exception 'too_long'; end if;
+  if coalesce(p_guest_token, '') <> '' then
+    select * into g from public.guests where wedding_id = w.id and token = p_guest_token;
+    if not found then raise exception 'invalid_link'; end if;
+  else
+    if length(trim(coalesce(p_name, ''))) < 2 then raise exception 'name_required'; end if;
+    if coalesce(p_email, '') <> '' then select * into g from public.guests where wedding_id = w.id and lower(email) = lower(trim(p_email)) limit 1; end if;
+    if g.id is null then
+      perform public.rate_limit('rsvp_open:' || w.id, 60, 3600);   -- caps how fast strangers can add guests to one wedding
+      parts := regexp_split_to_array(trim(p_name), '\s+');
+      fname := parts[1]; lname := coalesce(nullif(array_to_string(parts[2:array_length(parts, 1)], ' '), ''), '');
+      insert into public.guests (wedding_id, first_name, last_name, email, plus_ones_allowed, invitation_status)
+      values (w.id, fname, lname, nullif(trim(coalesce(p_email, '')), ''), ws.open_party_max - 1, 'sent') returning * into g;
+    end if;
+  end if;
+  cnt := case when p_status = 'attending' then greatest(1, least(coalesce(p_count, 1), 1 + g.plus_ones_allowed)) else 0 end;
+  update public.guests set rsvp_status = p_status, attending_count = cnt, rsvp_at = now(),
+    meal_preference = case when public.has_feature(w.id, 'meals') then nullif(trim(coalesce(p_meal, '')), '') else meal_preference end,
+    dietary = nullif(trim(coalesce(p_dietary, '')), ''), rsvp_message = nullif(trim(coalesce(p_message, '')), ''), rsvp_answers = coalesce(p_answers, '{}'::jsonb)
+  where id = g.id returning * into g;
+  if p_status = 'attending' and public.has_feature(w.id, 'guest_qr') then
+    insert into public.qr_passes (wedding_id, guest_id, authorized_count) values (w.id, g.id, cnt)
+    on conflict (guest_id) do update set authorized_count = greatest(excluded.authorized_count, public.qr_passes.checked_in_count, 1) returning * into pass;
+  end if;
+  if g.email is not null then
+    perform public.enqueue_email(g.email, 'rsvp_confirmation', jsonb_build_object('guest', g.first_name, 'couple', w.couple_name, 'status', g.rsvp_status, 'count', g.attending_count, 'date', w.wedding_date, 'venue', w.venue, 'slug', w.slug, 'token', g.token), null, w.id);
+    if pass.token is not null then perform public.enqueue_email(g.email, 'guest_qr_pass', jsonb_build_object('guest', g.first_name, 'couple', w.couple_name, 'slug', w.slug, 'pass_token', pass.token, 'count', cnt), null, w.id); end if;
+  end if;
+  insert into public.notifications (user_id, wedding_id, type, title, body)
+  select m.user_id, w.id, 'rsvp', trim(g.first_name || ' ' || g.last_name) || case when g.rsvp_status = 'attending' then ' will attend (' || g.attending_count || ')' else ' declined' end, coalesce(g.rsvp_message, '')
+  from public.wedding_members m where m.wedding_id = w.id and m.role in ('owner', 'partner');
+  return jsonb_build_object('guest_token', g.token, 'status', g.rsvp_status, 'count', g.attending_count, 'pass_token', pass.token);
+end; $$;
+
+create or replace function public.post_guestbook(p_slug text, p_name text, p_message text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare w uuid;
+begin
+  perform public.rate_limit('gb:' || public.client_ip() || ':' || left(coalesce(p_slug, ''), 60), 10, 3600);
+  select id into w from public.weddings where slug = p_slug and status = 'active';
+  if w is null or not public.has_feature(w, 'guestbook') then raise exception 'guestbook_closed'; end if;
+  if length(trim(coalesce(p_name,''))) < 1 or length(trim(coalesce(p_message,''))) < 1 or length(p_name) > 80 or length(p_message) > 1000 then raise exception 'invalid_message'; end if;
+  insert into public.guestbook_messages (wedding_id, author_name, message) values (w, trim(p_name), trim(p_message));
+end; $$;
+
+create or replace function public.register_guest_photo(p_slug text, p_path text, p_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare w uuid;
+begin
+  perform public.rate_limit('ph:' || public.client_ip() || ':' || left(coalesce(p_slug, ''), 60), 30, 3600);
+  select id into w from public.weddings where slug = p_slug and status = 'active';
+  if w is null or not public.has_feature(w, 'photos') then raise exception 'photos_closed'; end if;
+  if split_part(p_path, '/', 1) <> w::text or split_part(p_path, '/', 2) <> 'guest' then raise exception 'invalid_path'; end if;
+  if not exists (select 1 from storage.objects where bucket_id = 'wedding-media' and name = p_path) then raise exception 'invalid_path'; end if;   -- must reference a real upload
+  insert into public.wedding_media (wedding_id, path, kind, uploader_name) values (w, p_path, 'guest_photo', left(coalesce(p_name, ''), 80));
+end; $$;
+
+-- ---------- check-in: event-wide totals ----------
+create or replace function public.lookup_pass(p_token text) returns jsonb
+language plpgsql security definer stable set search_path = '' as $$
+declare q public.qr_passes; g public.guests; gname text; ta integer; tc integer;
+begin
+  select * into q from public.qr_passes where token = p_token;
+  if not found then return jsonb_build_object('result', 'invalid'); end if;
+  if not public.is_wedding_member(q.wedding_id, array['owner','partner','coordinator','checkin_staff']) or not public.has_feature(q.wedding_id, 'checkin') then raise exception 'forbidden' using errcode = '42501'; end if;
+  select * into g from public.guests where id = q.guest_id;
+  select name into gname from public.guest_groups where id = g.group_id;
+  select coalesce(sum(authorized_count), 0), coalesce(sum(checked_in_count), 0) into ta, tc from public.qr_passes where wedding_id = q.wedding_id;
+  return jsonb_build_object('result', 'found', 'guest_name', trim(g.first_name || ' ' || g.last_name), 'group', gname, 'authorized', q.authorized_count,
+    'checked_in', q.checked_in_count, 'remaining', q.authorized_count - q.checked_in_count, 'table_id', g.table_id, 'event_expected', ta, 'event_arrived', tc);
+end; $$;
+
+-- Browser-callable RPCs: signed-in users only (each also re-checks membership inside).
+revoke all on function public.refresh_my_storage(uuid), public.queue_invitations(uuid, boolean) from public, anon;
+grant execute on function public.refresh_my_storage(uuid), public.queue_invitations(uuid, boolean) to authenticated;
+revoke all on function public.storage_within_limit(uuid) from public;
+grant execute on function public.storage_within_limit(uuid) to anon, authenticated;

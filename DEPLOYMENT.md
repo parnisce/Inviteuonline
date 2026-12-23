@@ -1,0 +1,75 @@
+# EverAfter — deployment & go-live guide
+
+Everything below can be done on a **staging** Supabase project first. Do that. Do not point test keys and live keys at the same project.
+
+## 0. What runs where
+| Piece | Where | Secrets? |
+|---|---|---|
+| React app (`dist/`) | Cloudflare Workers assets (`npm run deploy`) or Vercel | none — only the public Supabase URL + publishable key |
+| Database, auth, storage, RLS | Supabase | — |
+| `create-checkout`, `cancel-subscription`, `xendit-webhook`, `stripe-webhook`, `cron` | Supabase Edge Functions | **service-role key + payment/email keys live only here** |
+
+## 1. Database (Supabase SQL Editor, in order)
+1. Run **`supabase/profiles.sql` first** (creates the `profiles` table that 002 builds on), then `migrations/001_plans.sql` → `002_roles_and_profiles.sql` → `003_admin.sql` → `004_couple_app.sql` → `005_integrations.sql`. All are safe to re-run. Shortcut: `supabase/ALL_IN_ORDER.sql` is the same six files concatenated in that order.
+2. Make yourself Super Admin (SQL at the bottom of 002; replace the email).
+3. **Run the tests** on staging: paste `supabase/tests/security_tests.sql` and run. It rolls back and ends with `ALL SECURITY TESTS PASSED`. If any line says `TEST FAILED`, stop and send it to me. (These tests were written without access to a live database, so a failure may be a test bug — but treat it as a real bug until proven otherwise.)
+4. Edit real prices/limits in **Admin → Plans & Pricing** and features in **Admin → Features & Limits**. The `001` seed prices are development defaults.
+5. Auth → URL Configuration: Site URL = your production URL; add `https://your-domain/**` and `http://localhost:5175/**` as redirect URLs. Enable "Confirm email". Optionally enable Google/Apple providers, then set `VITE_AUTH_GOOGLE=true` / `VITE_AUTH_APPLE=true`.
+6. Auth → rate limits & CAPTCHA: enable Supabase's CAPTCHA (hCaptcha/Turnstile) for sign-up and password reset. The public RSVP / guestbook / photo endpoints are already rate-limited in the database (30 RSVPs/hour per IP per wedding, 60/hour new open-RSVP guests per wedding).
+
+## 2. Edge functions
+```bash
+npm i -g supabase            # or: brew install supabase/tap/supabase
+supabase login && supabase link --project-ref <your-ref>
+cp supabase/functions/.env.example supabase/functions/.env.local   # fill in
+supabase secrets set --env-file supabase/functions/.env.local
+supabase functions deploy create-checkout cancel-subscription xendit-webhook stripe-webhook cron
+```
+`supabase/config.toml` turns off Supabase's own JWT check for these because each function authenticates itself: user JWT (`create-checkout`, `cancel-subscription`), provider signature/token (webhooks), `CRON_SECRET` (cron).
+
+### Xendit
+- Dashboard → Settings → Webhooks → **Invoices paid** (and expired) URL: `https://<ref>.supabase.co/functions/v1/xendit-webhook`; copy the *verification token* into `XENDIT_WEBHOOK_TOKEN`.
+- Xendit invoices are one-off, so renewals are handled by the cron job: it creates a new invoice ~3 days before each period ends and Xendit emails the payer.
+
+### Stripe
+- Developers → Webhooks → endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook`, events: `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`. Copy the signing secret to `STRIPE_WEBHOOK_SECRET`.
+- Stripe bills recurring automatically; failed payments move the account to **past due** with a 7-day grace period.
+
+### Resend
+- Verify your sending domain, create an API key, set `RESEND_API_KEY` + `EMAIL_FROM`. Until then emails simply stay queued in `email_queue`.
+
+### Scheduler (every 5 minutes)
+Runs lifecycle (trial/renewal/grace), RSVP reminders, Xendit renewal invoices, storage totals and email delivery. In the SQL editor (enable the `pg_cron` and `pg_net` extensions first):
+```sql
+select cron.schedule('everafter-cron', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://<ref>.supabase.co/functions/v1/cron',
+    headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET>', 'Content-Type', 'application/json'),
+    body := '{}'::jsonb) $$);
+```
+(Anyone who can read `cron.job` can read that secret — keep that role restricted, or use an external scheduler instead.)
+
+## 3. The web app
+```bash
+cp .env.example .env.local     # set VITE_PAYMENT_PROVIDERS=xendit,stripe once the functions + keys are live
+npm ci && npm test && npm run lint && npm run build
+npm run deploy                 # Cloudflare (wrangler)  — or push to Vercel
+```
+`public/_headers` (Cloudflare) and `vercel.json` (Vercel) set HSTS, a strict Content-Security-Policy (script-src 'self'), clickjacking protection and camera permission for the check-in page only. If you add a new third-party script/font/image host, add it to the CSP. If your Supabase project uses a custom domain, add it to `connect-src` and `img-src`.
+
+## 4. Go-live checklist
+- [ ] Migrations 001–005 applied; `security_tests.sql` passes on staging.
+- [ ] Your account is Super Admin; a second test account is a normal couple (try `/admin` → must bounce).
+- [ ] Test-mode payment end to end: checkout → webhook → plan active → receipt email → invoice opens. Then replay the same webhook (must not double-credit), and test a failed payment.
+- [ ] Switch provider keys from test to live **only after** the above; update the webhook URLs/secrets for live mode.
+- [ ] Real legal text in `/terms` and `/privacy` (currently drafts); real contact email and social links in the footer; real hero/auth photos in `public/images/`.
+- [ ] Replace the placeholder testimonials or remove the section.
+- [ ] Supabase: enable daily backups / PITR; set a spend cap; turn on CAPTCHA (see 1.6).
+- [ ] Never ship the service-role key to the browser. `grep -r service_role dist/` must print nothing.
+- [ ] Run a quick mobile pass on a real phone, including the camera scanner at `/checkin` (needs HTTPS).
+
+## 5. Operations notes
+- **Cancelling never deletes wedding data.** Expired/cancelled workspaces are read-only; guests can still open the public invitation unless the couple unpublishes it.
+- **Refunds** are done in the provider dashboard; mark the payment `refunded` in Admin → Payments.
+- **Dead emails** (5 failed attempts) show as `status = 'dead'` in `email_queue` with the last error.
+- Public guest photo uploads are capped at 5 MB/image by the bucket and count against the plan's storage limit.

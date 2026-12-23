@@ -1,0 +1,131 @@
+# EverAfter — Development Status
+
+Stack decision: keep Vite + React (JS) + Tailwind v4 + Supabase, deployed on Cloudflare.
+
+## Phase 1 — Homepage  ✅ built, awaiting review
+Done
+- EverAfter brand tokens (`src/index.css`), Cormorant Garamond + Inter, logo (`Brand.jsx`)
+- Sticky nav; hero; features; how it works; 6 template previews; dashboard preview; QR section
+  (real scannable QR via `qrcode`); pricing (monthly/annual toggle); testimonials; FAQ; CTA; footer
+- Routes: `/`, `/pricing`, `/templates`, `/terms`, `/privacy` (+ existing login/register/reset)
+- Pricing reads the `plans` table (`supabase/migrations/001_plans.sql`); dev-only fallback data
+  is shown only in `npm run dev`, labelled as such. Production shows an error state, never hardcoded prices.
+
+Remaining / needs you
+- Run `supabase/migrations/001_plans.sql` in Supabase SQL Editor (not run by me).
+- Add a real couple photo at `public/images/hero-couple.jpg` (hero falls back to a soft gradient).
+- Testimonials are labelled placeholders — replace with verified, consented reviews.
+- Terms/Privacy are draft stubs — need legal review. Social links and contact email are generic.
+- Auth pages (`Login`, `Register`, `ResetPassword`) still use the old layout; restyled in Phase 2.
+- `/forgot-password` currently aliases `/reset-password`.
+
+## Phase 2 — Login & Registration  ✅ built, awaiting live auth test
+Done
+- Restyled Login / Register (first+last name, confirm password, terms, strength hint) / Forgot password /
+  Reset password to the EverAfter split-screen design; loading, error and success states
+- Email verification (`emailRedirectTo` → `/auth/callback`, resend), password recovery, secure logout
+  (`signOut()` clears remember-me flags), "Remember me" (off = session ends with the browser)
+- Google/Apple buttons appear only when `VITE_AUTH_GOOGLE=true` / `VITE_AUTH_APPLE=true` and the provider is configured in Supabase
+- Roles: `supabase/migrations/002_roles_and_profiles.sql` — `user_roles` table, RLS read-own only, no client
+  writes; signup trigger assigns `couple_owner` (metadata is never trusted). Super Admin is granted manually via SQL.
+- Redirects by DB role: super_admin→/admin, couple→/app, coordinator→/coordinator, checkin_staff→/checkin;
+  `/go` redirects a signed-in user to their home; `RequireRole` guards each area (UI convenience; RLS is the real gate)
+- Verified in browser: validation messages, signed-out `/admin` → `/login?next=/admin`
+
+Needs you
+- Run migration 002 in Supabase, then promote yourself: see the comment at the bottom of the file.
+- Live sign-up / verify / login / reset could not be tested from my sandbox (no network to Supabase). Please run through them once.
+- In Supabase → Auth → URL Configuration add `http://localhost:5175/**` and your production URL as redirect URLs.
+- Optional: `public/images/auth-couple.jpg` for the left panel photo.
+- /admin, /app, /coordinator, /checkin show a placeholder until Phases 3–5.
+
+## Phase 3 — Super Admin Dashboard  ✅ built, awaiting live test
+Done
+- `supabase/migrations/003_admin.sql` (parses cleanly; NOT yet run against a real database):
+  `is_super_admin()`; tables weddings, subscriptions, subscription_events (history), payments, invitation_templates,
+  promo_codes, announcements, support_tickets, platform_settings, admin_logs; plan limits columns;
+  RLS on all (admin-only writes; owners read their own); `admin_overview()` and `admin_clients()` RPCs that
+  re-check the role inside Postgres; audit trigger writing admin_logs for every admin write (client cannot skip it);
+  trigger stopping users changing their own account status.
+- `/admin` (lazy-loaded, guarded): all 15 sidebar sections — Overview (10 KPIs + 6 charts), Clients (search, sort, CSV, all
+  9 actions) + client profile page, Weddings, Subscriptions (status tabs), Payments/Invoices, Plans & Pricing, Templates
+  (create/preview/publish), Features & Limits, Promo Codes, Announcements, Support Tickets, Reports & Analytics (+CSV exports),
+  Activity Logs (before/after diff), Storage, Platform Settings. Loading / error / empty / success states throughout.
+- No fake data: every number is a database query; empty database shows zeros and "No data yet".
+
+Needs you
+- Run migrations 001 → 002 → 003 in order, then make yourself Super Admin (SQL in 002).
+- Live admin testing wasn't possible from my sandbox (no Supabase access). Please click through each section; send me any error text.
+- Test the security claims: sign in as a normal couple account and confirm `/admin` redirects away and that
+  `select * from admin_logs` returns nothing for them.
+
+Known gaps
+- Suspension is recorded but not yet enforced at login / in couple-area RLS (do in Phase 4 with the tenant policies).
+- Payments are read-only until Phase 5 webhooks; promo redemption and entitlement enforcement arrive in Phases 4–5.
+- Storage figures stay at 0 until media uploads exist. `admin_clients()` lists only users holding the couple_owner role.
+
+## Phase 4 — Couple / Customer Dashboard  ✅ built, awaiting live test
+Done
+- `supabase/migrations/004_couple_app.sql` (parses; NOT yet run, and its PL/pgSQL logic is untested against a real Postgres):
+  - Tenancy: `wedding_members` + `is_wedding_member()/is_couple()`; every tenant table carries `wedding_id` with member-only RLS;
+    suspended accounts lose access (`account_active()`); users cannot change protected wedding columns.
+  - Entitlements in the DB: `plans.feature_keys`, `wedding_writable()`, `has_feature()`; gated write policies (seating, timeline,
+    guestbook, media), publish/premium-template trigger, custom-URL gate, guest-limit trigger, collaborator limit in `add_wedding_member()`.
+    Cancelled/expired = read-only; data is never deleted.
+  - RPCs: `create_wedding` (workspace + trial + 18 starter tasks + budget categories), `my_entitlements`, team add/remove,
+    `cancel_my_subscription`, public `public_wedding / submit_rsvp / get_my_rsvp / get_guest_pass / list_guestbook / post_guestbook /
+    register_guest_photo`, staff `lookup_pass / check_in_guest` (atomic update: concurrent scans can't over-admit).
+  - Storage: public `wedding-media` (gallery/guest photos, 5 MB images) and private `wedding-private` (receipts/contracts, signed URLs).
+- `/app`: onboarding (8 steps) → overview (live data), checklist (list + calendar), budget (+chart, receipts), guests & RSVP
+  (families, CSV import/export, personal RSVP links), invitation builder (templates, text, colors, fonts, gallery, desktop/mobile preview,
+  publish), seating (dnd-kit drag/drop + dropdown fallback, print), vendors (+payments, contracts), timeline, memories, website settings
+  (URL, QR download, RSVP rules, custom questions), team, subscription, account settings.
+- Public, no account: `/w/:slug`, `/w/:slug/rsvp` (open or personal `?g=` link), `/w/:slug/guest-pass/:token`, `/w/:slug/memories`.
+- `/checkin` (mobile QR scanner, html5-qrcode + manual code) and `/coordinator` (read view of invited weddings).
+- Checked: build + lint pass; all modules load; CSV parser edge cases; invitation renderer escapes injected HTML and drops `javascript:` links.
+
+Needs you
+- Run migration 004 (after 001–003). Then test with 2 couple accounts: each must see only its own data; try a guessed `wedding_id`
+  from the other account (should return nothing / be refused). Test a Basic-plan trial: publishing and seating must be refused.
+- Nothing was exercised against live Supabase from my sandbox, and the camera scanner is untested. Report any error text.
+
+Known gaps / next
+- Plan changes are a support request until payments exist (Phase 5); cancel works. Reminder emails and receipts: Phase 5.
+- Public RSVP/guestbook/photo endpoints have field limits but no rate limiting or CAPTCHA yet; open-RSVP spam could fill the guest limit.
+- `wedding-media` is public-read (unguessable file names). `weddings.storage_bytes` isn't updated by uploads yet.
+- Seating is a table board, not a free-form floor plan. Check-in shows per-pass counts, not event-wide totals.
+- Suspended-account enforcement is in the database but the UI doesn't yet show a dedicated "suspended" message.
+- Onboarding stores ceremony type + style together in `wedding_style`.
+
+## Phase 5 — Integrations, hardening & deployment prep  ✅ written, NOT yet run against live services
+Done
+- `supabase/migrations/005_integrations.sql` (parses; unrun): email queue (retry/backoff/dead-letter), in-app notifications, DB rate limiter,
+  idempotent `apply_payment` (invoice numbers, promo redemption once, period extension), payment failure → past_due + 7-day grace → read-only,
+  lifecycle job (trial notices/expiry, grace expiry), RSVP reminders, renewal discovery, storage accounting + storage-limit enforcement in storage policies,
+  `queue_invitations`, rate limits + emails + notifications inside the public RSVP/guestbook/photo functions, event-wide totals in check-in lookup.
+  Money/lifecycle functions are executable by `service_role` only.
+- Edge functions (`supabase/functions/`): `create-checkout` (server-computed price, promo check, Xendit invoice / Stripe Checkout), `xendit-webhook`
+  (token check, amount verified against our pending row, idempotent), `stripe-webhook` (signature + replay window), `cancel-subscription`, `cron` (every 5 min).
+  Shared, unit-tested: pricing, signature/constant-time compare, 11 email templates (all values HTML-escaped).
+- App: real checkout (monthly/annual, promo, provider choice), invoices (print/PDF), cancel via provider, notification bell, "Email invitations" button,
+  past-due banner, storage usage refresh, plan-fetch timeout.
+- Security headers + strict CSP (`public/_headers`, `vercel.json`); verified the production build runs under that CSP with no violations.
+- Tests: `npm test` (11 unit tests: pricing, Stripe signature incl. tamper/replay, email escaping, CSV) pass. `supabase/tests/security_tests.sql`
+  (tenant isolation, privilege escalation, service-only functions, plan gating, payment idempotency, grace/cancel keeps data, QR double-admit, rate limit) —
+  parses, but has NOT been run.
+- Responsive: all public pages checked at 390px and 768px (no horizontal overflow); navbar breakpoint moved to 1024px after a cramped tablet layout.
+- `DEPLOYMENT.md`: step-by-step setup, secrets, webhooks, scheduler, go-live checklist.
+
+Not verified (needs your environment)
+- Nothing in 005, the edge functions or the SQL tests has run against Supabase/Xendit/Stripe/Resend. The edge function TypeScript only passed a syntax check
+  (no Deno available here), not a type-check or a deploy.
+- Logged-in screens (/app, /admin, /checkin) were never rendered, so their mobile layout is untested; camera scanning is untested.
+- Xendit field names/behaviour and Stripe event shapes follow the providers' documented APIs but were not exercised.
+
+Known gaps
+- Xendit has no true auto-renew: renewal invoices are emailed ~3 days before expiry (cron). Stripe renews automatically.
+- Plan switches mid-period are charged in full and restart the period (no proration).
+- Refunds are manual (provider dashboard) and not reflected automatically.
+- No CAPTCHA on auth/public forms yet (database rate limits only); enable Supabase CAPTCHA.
+- Email is plain transactional HTML; no unsubscribe/preferences; RSVP reminders capped at one per guest per 7 days.
+- Admin → Payments is still read-only; invoice PDF is browser print, not a stored file.

@@ -1,44 +1,48 @@
-const GROUPS = [
-  { title: 'Product', links: ['Features', 'Templates', 'Pricing', 'Samples'] },
-  { title: 'Company', links: ['About', 'Journal', 'Contact'] },
-  { title: 'Support', links: ['Help center', 'Guest guide', 'Status'] },
-  { title: 'Legal', links: ['Privacy', 'Terms'] },
-]
+import { Link } from 'react-router-dom'
+import Brand from '@/components/Brand'
+import Icon from '@/components/Icon'
+
+// Replace with the real brand profiles before launch.
+const SOCIAL = [['instagram', 'Instagram', 'https://www.instagram.com/'], ['facebook', 'Facebook', 'https://www.facebook.com/'], ['pinterest', 'Pinterest', 'https://www.pinterest.com/']]
 
 export default function Footer() {
   return (
-    <footer className="border-t border-ink/10 bg-cream">
-      <div className="mx-auto max-w-6xl px-5 py-14">
-        <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
-          <div className="col-span-2 md:col-span-1">
-            <a href="#top" className="font-display text-xl font-semibold tracking-tight">
-              Invite<span className="text-golddeep">U</span>
-              <span className="text-gold">.</span>
-            </a>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-bark">
-              One beautiful link for invitations, RSVPs, seating and the photos that come after.
-            </p>
+    <footer id="about" className="bg-deep text-warm/80">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div>
+          <Brand light />
+          <p className="mt-4 max-w-xs text-sm leading-relaxed">About EverAfter: an all-in-one platform that helps couples plan, invite and celebrate — beautifully organized.</p>
+          <div className="mt-5 flex gap-3">
+            {SOCIAL.map(([icon, label, href]) => (
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="flex h-9 w-9 items-center justify-center rounded-full border border-warm/20 transition hover:border-gold hover:text-gold"><Icon name={icon} className="h-4 w-4" /></a>
+            ))}
           </div>
-          {GROUPS.map((group) => (
-            <div key={group.title}>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-golddeep">{group.title}</p>
-              <ul className="mt-4 space-y-2.5 text-sm text-bark">
-                {group.links.map((label) => (
-                  <li key={label}>
-                    <a className="transition hover:text-ink" href="#top">
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
         </div>
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-6 text-xs text-bark">
-          <p>© {new Date().getFullYear()} InviteU. Made with too many guest lists.</p>
-          <p className="font-display italic text-sm text-golddeep">One link, sent with love.</p>
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-gold">Product</h3>
+          <ul className="mt-4 space-y-2 text-sm">
+            <li><a href="/#features" className="hover:text-gold">Features</a></li>
+            <li><Link to="/pricing" className="hover:text-gold">Pricing</Link></li>
+            <li><Link to="/templates" className="hover:text-gold">Invitation Templates</Link></li>
+            <li><a href="/#faq" className="hover:text-gold">FAQ</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-gold">Company</h3>
+          <ul className="mt-4 space-y-2 text-sm">
+            <li><a href="/#about" className="hover:text-gold">About EverAfter</a></li>
+            <li><a href="mailto:hello@everafter.app" className="hover:text-gold">Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-gold">Legal</h3>
+          <ul className="mt-4 space-y-2 text-sm">
+            <li><Link to="/terms" className="hover:text-gold">Terms and Conditions</Link></li>
+            <li><Link to="/privacy" className="hover:text-gold">Privacy Policy</Link></li>
+          </ul>
         </div>
       </div>
+      <p className="border-t border-warm/10 py-5 text-center text-xs text-warm/50">&copy; {new Date().getFullYear()} EverAfter. All rights reserved.</p>
     </footer>
   )
 }

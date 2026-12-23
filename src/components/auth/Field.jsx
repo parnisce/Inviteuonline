@@ -7,7 +7,7 @@ const ICONS = {
 }
 
 const BASE_INPUT =
-  'mt-1.5 w-full rounded-xl border bg-cream px-4 py-2.5 text-sm text-ink placeholder:text-bark/50 focus:outline-none focus:ring-2 transition'
+  'mt-1.5 w-full rounded-md border bg-warm px-4 py-3 text-sm text-ink placeholder:text-bark/50 focus:outline-none focus:ring-2 transition'
 
 export default function Field({
   id,
@@ -53,7 +53,7 @@ export default function Field({
           placeholder={placeholder}
           autoComplete={autoComplete}
           aria-invalid={error ? 'true' : undefined}
-          className={`${BASE_INPUT} border-ink/15 focus:border-gold focus:ring-gold/30 ${
+          className={`${BASE_INPUT} border-line focus:border-gold focus:ring-gold/30 ${
             icon ? 'pl-10' : ''
           } ${revealable ? 'pr-11' : ''} ${error ? 'border-clay focus:border-clay focus:ring-clay/25' : ''}`}
         />
