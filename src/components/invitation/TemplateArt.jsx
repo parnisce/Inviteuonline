@@ -172,6 +172,18 @@ function Marble({ className }) {
   )
 }
 
+/** Warm paper grain + soft vignette. */
+function Grain({ className }) {
+  const g = useUid()
+  return (
+    <svg className={className} preserveAspectRatio="none" aria-hidden="true">
+      <defs><filter id={`${g}n`}><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .2  0 0 0 .22 0" /></filter>
+        <radialGradient id={`${g}v`} cx=".5" cy=".45" r=".75"><stop offset=".55" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#B99B76" stopOpacity=".22" /></radialGradient></defs>
+      <rect width="100%" height="100%" filter={`url(#${g}n)`} /><rect width="100%" height="100%" fill={`url(#${g}v)`} />
+    </svg>
+  )
+}
+
 /** Soft watercolor wash for the botanical card. */
 function Wash({ className, accent }) {
   const g = useUid()
@@ -199,10 +211,71 @@ export function Emblem({ kind, gold, ink, initials = ['O', 'J'], className = '' 
       </svg>
     )
   }
+  if (kind === 'heart') {
+    return <div className={cls('mx-auto grid aspect-square place-items-center rounded-full shadow-md', className)} style={{ background: gold, height: undefined }}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="#FFFDF8" aria-hidden="true"><path d="M12 21C5 15.5 2.5 11.6 2.5 8.2C2.5 5.4 4.6 3.5 7 3.5C9 3.5 11 4.8 12 6.8C13 4.8 15 3.5 17 3.5C19.4 3.5 21.5 5.4 21.5 8.2C21.5 11.6 19 15.5 12 21Z" /></svg></div>
+  }
   if (kind === 'fleur') {
     return <svg viewBox="0 0 60 60" className={cls('mx-auto', className)} aria-hidden="true" fill={gold}><path d="M30 4C22 14 22 24 30 34C38 24 38 14 30 4Z" /><path d="M28 30C16 18 6 24 8 34C10 42 20 44 26 38C20 36 16 32 20 28C24 26 28 30 28 30Z" /><path d="M32 30C44 18 54 24 52 34C50 42 40 44 34 38C40 36 44 32 40 28C36 26 32 30 32 30Z" /><rect x="22" y="40" width="16" height="3.6" rx="1.8" /><path d="M30 44C26 50 26 54 30 58C34 54 34 50 30 44Z" /></svg>
   }
   return <svg viewBox="0 0 80 50" className={cls('mx-auto', className)} aria-hidden="true" fill="none" stroke={gold} strokeWidth="3"><circle cx="30" cy="25" r="17" /><circle cx="50" cy="25" r="17" /></svg>
+}
+
+
+/** Dried baby's-breath style sprig (warm tan), used by the Minimalism Brown template. */
+export function DriedSprig({ className, flip = false }) {
+  const stems = [
+    { d: 'M78 420C70 300 82 180 118 36', pts: [[80, 330], [76, 270], [82, 210], [92, 150], [104, 96], [118, 44]] },
+    { d: 'M76 380C54 330 40 270 34 190', pts: [[62, 340], [50, 290], [42, 236], [36, 190]] },
+    { d: 'M80 300C110 250 130 200 142 130', pts: [[96, 262], [114, 222], [128, 176], [140, 134]] },
+    { d: 'M84 230C62 200 52 160 50 110', pts: [[68, 206], [58, 170], [52, 128], [50, 106]] },
+  ]
+  const tones = ['#C9AE86', '#D8C29E', '#B89A70', '#E3D2B4']
+  return (
+    <svg viewBox="0 0 170 430" className={className} style={flip ? { transform: 'scaleX(-1)' } : undefined} aria-hidden="true">
+      {stems.map((st, i) => <path key={i} d={st.d} stroke="#9A8060" strokeWidth="1.8" fill="none" strokeLinecap="round" opacity=".85" />)}
+      {stems.flatMap((st, i) => st.pts.flatMap(([x, y], j) => [0, 1, 2].map((k) => {
+        const a = (i * 7 + j * 3 + k) * 1.9, r = 7 + ((i + j + k) % 3) * 2.5, cx = x + Math.cos(a) * (9 + k * 3), cy = y + Math.sin(a) * (9 + k * 3)
+        return <g key={`${i}-${j}-${k}`}><circle cx={cx} cy={cy} r={r} fill={tones[(i + j + k) % 4]} opacity=".92" /><circle cx={cx} cy={cy} r={r * 0.35} fill="#8B6F47" opacity=".55" /><path d={`M${cx} ${cy}L${x} ${y}`} stroke="#9A8060" strokeWidth=".9" opacity=".6" /></g>
+      })))}
+    </svg>
+  )
+}
+
+/** Wax seal with an embossed heart. */
+export function WaxSeal({ className, tone = '#C7A778' }) {
+  const g = useUid()
+  return (
+    <svg viewBox="0 0 80 80" className={className} aria-hidden="true">
+      <defs><radialGradient id={g} cx=".35" cy=".3" r=".9"><stop offset="0" stopColor="#E9D3A8" /><stop offset=".6" stopColor={tone} /><stop offset="1" stopColor="#9C7B48" /></radialGradient></defs>
+      <path d="M40 4C52 2 60 8 66 14C74 18 78 28 76 40C78 52 72 62 64 68C58 76 48 80 40 77C30 80 22 74 16 68C6 62 2 52 4 40C2 28 8 18 16 13C22 6 30 3 40 4Z" fill={`url(#${g})`} />
+      <circle cx="40" cy="40" r="25" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="1.6" />
+      <path d="M40 54C26 44 22 35 28 29C33 24 38 27 40 32C42 27 47 24 52 29C58 35 54 44 40 54Z" fill="#B28F58" stroke="#fff" strokeOpacity=".5" strokeWidth="1.4" />
+    </svg>
+  )
+}
+
+/** A tilted, taped instant photo with a wax seal. */
+export function Polaroid({ src, className = '' }) {
+  return (
+    <figure className={cls('relative mx-auto w-[min(78cqw,22rem)] -rotate-3', className)}>
+      <div className="bg-[#FFFDF8] p-[3.2cqw] pb-[10cqw] shadow-[0_18px_40px_-14px_rgba(70,45,20,.55)] @3xl:p-4 @3xl:pb-14">
+        <img src={src} alt="" className="aspect-[4/5] w-full object-cover" />
+      </div>
+      <span className="absolute -top-3 left-1/2 h-7 w-24 -translate-x-1/2 rotate-2 bg-[#D9BF8F]/80 shadow-sm" aria-hidden="true" style={{ clipPath: 'polygon(0 8%,4% 0,8% 10%,100% 0,96% 100%,92% 90%,4% 100%)' }} />
+      <WaxSeal className="absolute -bottom-5 -right-4 h-16 w-16 rotate-6 @3xl:h-20 @3xl:w-20" />
+    </figure>
+  )
+}
+
+/** Couple's own monogram: a logo image, or letters set inside a ring. */
+export function MonogramMark({ src, text, gold, ink, className = '' }) {
+  if (src) return <img src={src} alt="Monogram" className={cls('mx-auto w-auto max-w-[14rem] object-contain', className)} />
+  if (!text) return null
+  return (
+    <div className={cls('mx-auto grid aspect-square place-items-center rounded-full border-[1.5px]', className)} style={{ borderColor: gold, color: ink }}>
+      <span className="font-display text-[1.7em] font-medium leading-none tracking-wider">{text}</span>
+    </div>
+  )
 }
 
 /** Splits "Olivia & James" into two names (falls back to one line). */
@@ -242,6 +315,7 @@ export function Backdrop({ id, bg, accent, gold, className = '' }) {
   else if (id === 'classic') body = [['left-3 top-3 @3xl:left-5 @3xl:top-5', ''], ['right-3 top-3 @3xl:right-5 @3xl:top-5', '-scale-x-100'], ['bottom-3 left-3 @3xl:bottom-5 @3xl:left-5', '-scale-y-100'], ['bottom-3 right-3 @3xl:bottom-5 @3xl:right-5', 'scale-[-1]']].map(([pos, fl], i) => <Flourish key={i} gold={gold} className={cls(corner, pos, fl, 'w-[min(34cqw,11rem)]')} />)
   else if (id === 'luxury') body = <Marble className={cls(corner, 'inset-0 h-full w-full')} />
   else if (id === 'botanical') body = <><Wash accent={accent} className={cls(corner, 'inset-0 h-full w-full')} /><BotanicalSide u={`${u}l`} className={cls(corner, 'left-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /><BotanicalSide u={`${u}r`} flip className={cls(corner, 'right-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /></>
+  else if (id === 'brown') body = <><Grain className={cls(corner, 'inset-0 h-full w-full')} /><DriedSprig className={cls(corner, 'left-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /><DriedSprig flip className={cls(corner, 'right-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /></>
   else if (id === 'modern') body = <><MountainScene className={cls(corner, 'inset-0 h-full w-full')} /><CoupleSilhouette className={cls(corner, 'bottom-0 left-1/2 h-[min(19rem,46%)] w-auto -translate-x-1/2')} /></>
   const t = TEMPLATE_FRAME[id]
   return <div className={cls('pointer-events-none absolute inset-0 -z-20', className)} aria-hidden="true"><div className="absolute inset-0 -z-30" style={{ background: bg }} />{body}{t && <Frame kind={t} gold={gold} />}</div>
@@ -263,11 +337,11 @@ export function Ornament({ id, accent, className = '' }) {
 
 /** Gently falling petals / sparkles drawn with CSS. */
 export function Drift({ id, accent }) {
-  const kind = id === 'luxury' ? 'spark' : id === 'floral' || id === 'botanical' ? 'petal' : null
+  const kind = id === 'luxury' ? 'spark' : id === 'floral' || id === 'botanical' || id === 'brown' ? 'petal' : null
   if (!kind) return null
   return (
     <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-      {Array.from({ length: 12 }, (_, i) => <span key={i} className={`ea-drift ea-drift-${kind}`} style={{ left: `${(i * 8.3 + 4) % 100}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${11 + (i % 5) * 2.2}s`, background: kind === 'spark' ? '#E2C27D' : id === 'floral' ? '#F3B6BA' : accent, '--s': `${0.6 + (i % 4) * 0.25}` }} />)}
+      {Array.from({ length: 12 }, (_, i) => <span key={i} className={`ea-drift ea-drift-${kind}`} style={{ left: `${(i * 8.3 + 4) % 100}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${11 + (i % 5) * 2.2}s`, background: kind === 'spark' ? '#E2C27D' : id === 'floral' ? '#F3B6BA' : id === 'brown' ? '#CDB48C' : accent, '--s': `${0.6 + (i % 4) * 0.25}` }} />)}
     </div>
   )
 }

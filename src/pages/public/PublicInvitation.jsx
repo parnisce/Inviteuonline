@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom'
 import InvitationView from '@/components/InvitationView'
-import { mediaUrl } from '@/app/lib'
+import { audioUrl, mediaUrl } from '@/app/lib'
 import { Page, Spin, Unavailable, usePublicWedding } from './PublicShell'
 
 export default function PublicInvitation() {
@@ -8,5 +8,5 @@ export default function PublicInvitation() {
   const { loading, data, error } = usePublicWedding(slug)
   if (loading) return <Spin />
   if (!data) return <Unavailable error={error} />
-  return <Page title={`${data.couple_name} · Wedding invitation`}><InvitationView data={{ ...data, gallery: data.gallery }} mediaUrl={mediaUrl} /></Page>
+  return <Page title={`${data.couple_name} · Wedding invitation`}><InvitationView data={{ ...data, gallery: data.gallery }} mediaUrl={mediaUrl} audioUrl={audioUrl} /></Page>
 }
