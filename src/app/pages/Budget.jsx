@@ -11,13 +11,37 @@ import { friendlyDbError, openPrivate } from '../lib'
 
 const CATS = ['Venue', 'Catering', 'Photo & Video', 'Attire', 'Flowers & Decor', 'Entertainment', 'Stationery', 'Transport', 'Honeymoon', 'Other']
 
+const STATUS_TONE = { inquiry: 'bg-sage text-forest', quoted: 'bg-gold/25 text-forest', booked: 'bg-forest text-warm', confirmed: 'bg-forest text-warm', declined: 'bg-clay/20 text-forest' }
+/** Shows the chosen vendor's quotation inside the expense form, plus how much of it other expenses already use. */
+function VendorQuote({ vendor, items, editingId, estimated, onUse }) {
+  if (!vendor) return null
+  const quote = Number(vendor.quotation) || 0
+  const other = items.filter((i) => i.vendor_id === vendor.id && i.id !== editingId).reduce((a, i) => a + Number(i.estimated_cost || 0), 0)
+  const left = quote - other
+  return (
+    <div className="mt-2 rounded-lg border border-gold/50 bg-sage/40 p-3 text-sm" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold text-forest">{vendor.name} · {vendor.category}</p>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_TONE[vendor.booking_status] ?? 'bg-sage'}`}>{vendor.booking_status}</span>
+      </div>
+      {quote > 0 ? (
+        <>
+          <p className="mt-1 text-forest">Quotation: <b>{peso(quote)}</b>{other > 0 && <span className="text-forest/70"> · already in other expenses: {peso(other)} · remaining: <b>{peso(left)}</b></span>}</p>
+          {Number(estimated) !== (other > 0 ? left : quote) && <button type="button" className="mt-1.5 rounded-md border border-forest px-2.5 py-1 text-xs font-semibold text-forest hover:bg-forest hover:text-warm" onClick={() => onUse(other > 0 && left > 0 ? left : quote)}>Use {peso(other > 0 && left > 0 ? left : quote)} as estimated cost</button>}
+        </>
+      ) : <p className="mt-1 text-forest/70">No quotation recorded yet — add one under Vendors.</p>}
+      {(vendor.deadline || vendor.phone || vendor.email) && <p className="mt-1 text-xs text-forest/65">{[vendor.deadline && `Deadline ${dateFmt(vendor.deadline)}`, vendor.contact_name, vendor.phone, vendor.email].filter(Boolean).join(' · ')}</p>}
+    </div>
+  )
+}
+
 export default function Budget() {
   const { wedding, writable, reload: reloadWedding } = useWedding()
   const toast = useToast()
   const [tick, setTick] = useState(0)
   const [total, setTotal] = useState(String(wedding.total_budget))
   const { data } = useAsync(async () => {
-    const [items, pays, vendors] = await Promise.all([supabase.from('budget_items').select('*').eq('wedding_id', wedding.id), supabase.from('vendor_payments').select('*, vendor:vendors(name)').eq('wedding_id', wedding.id).is('paid_on', null).order('due_date'), supabase.from('vendors').select('id,name').eq('wedding_id', wedding.id)])
+    const [items, pays, vendors] = await Promise.all([supabase.from('budget_items').select('*').eq('wedding_id', wedding.id), supabase.from('vendor_payments').select('*, vendor:vendors(name)').eq('wedding_id', wedding.id).is('paid_on', null).order('due_date'), supabase.from('vendors').select('id,name,category,quotation,booking_status,deadline,contact_name,phone,email').eq('wedding_id', wedding.id)])
     return { items: unwrap(items), pays: unwrap(pays), vendors: unwrap(vendors) }
   }, [wedding.id, tick])
   const sum = (k) => (data?.items ?? []).reduce((a, i) => a + Number(i[k]), 0)
@@ -29,7 +53,8 @@ export default function Budget() {
   }
   const fields = useMemo(() => [{ name: 'name', label: 'Item', required: true }, { name: 'category', label: 'Category', type: 'select', options: CATS },
     { name: 'estimated_cost', label: 'Estimated cost', type: 'number', step: '0.01' }, { name: 'actual_cost', label: 'Actual cost', type: 'number', step: '0.01' }, { name: 'paid_amount', label: 'Paid so far', type: 'number', step: '0.01' },
-    { name: 'vendor_id', label: 'Vendor', type: 'select', allowEmpty: true, options: (data?.vendors ?? []).map((v) => ({ value: v.id, label: v.name })) },
+    { name: 'vendor_id', label: 'Vendor', type: 'select', allowEmpty: true, options: (data?.vendors ?? []).map((v) => ({ value: v.id, label: v.name })),
+      below: (form, setOther, row) => <VendorQuote vendor={(data?.vendors ?? []).find((v) => v.id === form.vendor_id)} items={data?.items ?? []} editingId={row?.id} estimated={form.estimated_cost} onUse={(q) => setOther('estimated_cost', q)} /> },
     { name: 'payment_deadline', label: 'Payment deadline', type: 'date' }, { name: 'receipt_path', label: 'Receipt (image or PDF, max 10 MB)', type: 'file', bucket: 'wedding-private', folder: 'receipts' }, { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 }], [data])
   return (
     <>

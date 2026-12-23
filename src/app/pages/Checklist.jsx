@@ -53,9 +53,12 @@ export default function Checklist() {
   )
 }
 
+// Finished tasks sink to the bottom; each group keeps its deadline order (Array.sort is stable).
+const doneLast = (rows) => [...rows].sort((a, b) => (a.status === 'done') - (b.status === 'done'))
+
 function ResourcePageInline({ wedding, writable, fields, who, onChange }) {
   return (
-    <ResourcePage table="tasks" title="Tasks" order="due_date" ascending scope={{ wedding_id: wedding.id }} canWrite={writable} canDelete createLabel="Add task" onChange={onChange} defaults={{ category: 'General', priority: 'medium', status: 'todo' }}
+    <ResourcePage table="tasks" title="Tasks" order="due_date" ascending sortRows={doneLast} scope={{ wedding_id: wedding.id }} canWrite={writable} canDelete createLabel="Add task" onChange={onChange} defaults={{ category: 'General', priority: 'medium', status: 'todo' }}
       rowActions={(row, refresh, toast) => row.status !== 'done' && (
         <Btn variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={async () => { const { error } = await supabase.from('tasks').update({ status: 'done' }).eq('id', row.id); if (error) toast(friendlyDbError(error), 'error'); else refresh() }}>Mark done</Btn>)}
       columns={[{ header: 'Task', accessorKey: 'title', cell: ({ row, getValue }) => <span className={row.original.status === 'done' ? 'text-forest/50 line-through' : 'font-medium'}>{getValue()}</span> }, { header: 'Category', accessorKey: 'category' },

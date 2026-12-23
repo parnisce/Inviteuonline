@@ -19,9 +19,9 @@ function fromForm(f, v) {
  * Generic admin CRUD page over one table. Authorization is enforced by RLS (super admin only);
  * changes are audit-logged by a database trigger.
  */
-export default function ResourcePage({ table, title, subtitle, pk = 'id', columns, fields, order = 'created_at', ascending = false, canCreate = true, canDelete = false, defaults = {}, scope = {}, canWrite = true, toolbar, onChange, createLabel = 'New', rowActions, empty }) {
+export default function ResourcePage({ table, title, subtitle, pk = 'id', columns, fields, order = 'created_at', ascending = false, canCreate = true, canDelete = false, defaults = {}, scope = {}, canWrite = true, toolbar, onChange, createLabel = 'New', rowActions, empty, sortRows }) {
   const toast = useToast()
-  const { data, error, loading, reload } = useAsync(async () => unwrap(await supabase.from(table).select('*').match(scope).order(order, { ascending })), [table, JSON.stringify(scope)])
+  const { data, error, loading, reload } = useAsync(async () => (({ rows }) => (sortRows ? sortRows(rows) : rows))({ rows: unwrap(await supabase.from(table).select('*').match(scope).order(order, { ascending })) }), [table, JSON.stringify(scope)])
   const refresh = () => { reload(); onChange?.() }
   const [editing, setEditing] = useState(null) // {row|null, form}
   const [deleting, setDeleting] = useState(null)
@@ -75,7 +75,11 @@ export default function ResourcePage({ table, title, subtitle, pk = 'id', column
       {editing && (
         <Modal title={editing.row ? `Edit ${title.toLowerCase()}` : createLabel} onClose={() => setEditing(null)} wide>
           <form onSubmit={save} className="space-y-4">
-            {fields.filter((f) => !(editing.row && f.createOnly)).map((f) => <FormField key={f.name} f={f} value={editing.form[f.name]} onChange={(v) => setEditing((s) => ({ ...s, form: { ...s.form, [f.name]: v } }))} />)}
+            {fields.filter((f) => !(editing.row && f.createOnly)).map((f) => {
+              const setField = (v) => setEditing((s) => ({ ...s, form: { ...s.form, [f.name]: v } }))
+              const setOther = (name, v) => setEditing((s) => ({ ...s, form: { ...s.form, [name]: v } }))
+              return <div key={f.name}><FormField f={f} value={editing.form[f.name]} onChange={setField} />{f.below?.(editing.form, setOther, editing.row)}</div>
+            })}
             <div className="flex justify-end gap-2 pt-2"><Btn variant="ghost" onClick={() => setEditing(null)}>Cancel</Btn><button type="submit" disabled={saving} className="rounded-md bg-forest px-3.5 py-2 text-sm font-semibold text-warm hover:bg-deep disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button></div>
           </form>
         </Modal>
