@@ -5,6 +5,7 @@
 const family = (base, variants) => [base, ...variants.map((v) => ({ ...base, ...v, art: base.art ?? base.id, variantOf: base.id, featured: false, badge: v.badge ?? null }))]
 
 export const TEMPLATES = [
+  { id: 'custom', name: 'Custom Design', blurb: 'Design it yourself: place your own text, photos and shapes on a blank card.', bg: '#F6F1E9', ink: '#2B2B2B', accent: '#9B7B4B', gold: '#B8976B', font: 'serif', names: 'serif', frame: null, emblem: null, btn: 'solid', custom: true, cover: false, style: 'Custom', colour: 'Cream', season: 'Spring', badge: 'New', featured: false },
   ...family(
     { id: 'green', name: 'Forest Banner', blurb: 'Ivory paper, deep-green section banners, maps and a timeline.', bg: '#FFF7EB', ink: '#1F3A25', accent: '#1F3A25', gold: '#B8976B', font: 'serif', names: 'serif', frame: 'double', emblem: 'monogram', btn: 'solid', banner: true, style: 'Classic and Elegant', colour: 'Green', season: 'Spring', badge: 'Most loved', featured: true },
     [

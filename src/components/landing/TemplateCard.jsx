@@ -1,8 +1,11 @@
+import CustomCanvas from '@/components/invitation/CustomCanvas'
+import { starterDesign } from '@/lib/customDesign'
 import { Link } from 'react-router-dom'
 import { Backdrop, Emblem, Names, Ornament, onColor } from '@/components/invitation/TemplateArt'
 
 /** Illustrated preview of one template: the same artwork and title block as the real invitation. */
 export function TemplatePreview({ t, theme }) {
+  if (t.custom) return <div className="overflow-hidden rounded-xl border border-line"><CustomCanvas design={starterDesign('classic', { couple: 'Olivia & James', dateText: 'May 2, 2027', venue: 'Manila Cathedral' }, t)} /></div>
   const bg = theme?.bg || t.bg, ink = theme?.ink || t.ink, accent = theme?.accent || t.accent, gold = theme?.accent || t.gold
   const size = { italic: '11cqw', serif: '11cqw', sans: '10cqw', caps: '7.4cqw', script: '16cqw' }[t.names] ?? '11cqw'
   const top = t.art === 'modern'

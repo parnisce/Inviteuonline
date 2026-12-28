@@ -1,3 +1,5 @@
+import CustomCanvas from '@/components/invitation/CustomCanvas'
+import { normalizeDesign, starterDesign } from '@/lib/customDesign'
 import { addDays, addHours, format, getDay, getDaysInMonth, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -419,7 +421,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const [opened, setOpened] = useState(false)
   const [reopened, setReopened] = useState(false)
   const [dlg, setDlg] = useState(null)
-  const closeDlg = useCallback(() => setDlg(null), [])
+  const closeDlg = useCallback(() => setDlg(null), [setDlg])
   const [stuck, setStuck] = useState(false)
   useEffect(() => {
     if (preview) return undefined
@@ -454,9 +456,18 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   if (coverOn && !opened && coverStyle === 'envelope') return <EnvelopeCover art={art} bg={bg} ink={ink} accent={accent} gold={gold} nameKind={nameKind} couple={data.couple_name} monoText={monoText} preview={preview} reopened={reopened} onOpen={open} />
   if (coverOn && !opened) return <Cover base={base} art={art} bg={bg} ink={ink} accent={accent} gold={gold} nameKind={nameKind} data={data} date={date} monoSrc={monoSrc} monoText={monoText} preview={preview} onOpen={open} />
   const showCountdown = c.countdown !== false && !!data.wedding_date
+  const customDesign = base.custom ? (normalizeDesign(c.custom_design) ?? starterDesign('classic', { couple: data.couple_name, date: data.wedding_date, venue: data.venue }, base)) : null
   return (
     <div className="@container w-full">
       <article className="w-full" style={{ background: bg, color: ink }}>
+        {customDesign ? (
+          <header className="relative isolate overflow-hidden">
+            <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 py-8 @3xl:px-12 @3xl:py-14">
+              <div className="w-full max-w-[30rem] overflow-hidden shadow-[0_18px_50px_-20px_rgba(0,0,0,.45)] @3xl:max-w-[38rem]"><CustomCanvas design={customDesign} mediaUrl={mediaUrl} anim={anim} /></div>
+              {data.rsvp_open && <div className={`${anim ? 'ea-rise' : ''} mt-8 @3xl:mt-10`} style={{ '--d': '1s' }}>{cta('rsvp', 'RSVP')}</div>}
+            </div>
+          </header>
+        ) : (
         <header className="relative isolate overflow-hidden" style={{ color: heroInk }}>
           {heroImg ? (<>
             <img src={heroImg} alt="" className={`absolute inset-0 -z-40 h-full w-full object-cover ${anim ? 'ea-kenburns' : ''}`} />
@@ -477,6 +488,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {!topAligned && !polaroidImg && !archImg && <div className={`${anim ? 'ea-fade' : ''} absolute inset-x-0 bottom-6 flex justify-center @3xl:bottom-9`} style={{ '--d': '1.6s' }} aria-hidden="true"><svg className={`h-6 w-6 ${anim ? 'ea-bob' : ''}`} viewBox="0 0 24 24" fill="none" stroke={heroAccent} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></div>}
           </div>
         </header>
+        )}
         <div className="mx-auto w-full max-w-[1440px] px-6 pb-6 pt-6 @3xl:px-12 @5xl:px-16">
           <div className="@3xl:flex @3xl:flex-wrap @3xl:justify-center @3xl:gap-6">
             {showCountdown && <Countdown date={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} />}
