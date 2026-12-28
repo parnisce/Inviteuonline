@@ -446,11 +446,11 @@ const SCHEDULE_ICONS = [
 export const scheduleIconKind = (text) => SCHEDULE_ICONS.find(([re]) => re.test(String(text)))?.[1] ?? null
 
 /** Small line icons for the schedule card (camera, cake, dinner plate, toast, rings, music, cocktail). */
-export function ScheduleIcon({ kind, className = '' }) {
-  const p = { fill: 'none', stroke: '#EBCB8B', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
+export function ScheduleIcon({ kind, className = '', color = '#EBCB8B' }) {
+  const p = { fill: 'none', stroke: color, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
   const body = {
-    camera: <><rect x="6" y="15" width="32" height="20" rx="4" {...p} /><path d="M15 15l2-5h10l2 5" {...p} /><circle cx="22" cy="25" r="6.5" {...p} /><circle cx="22" cy="25" r="2.4" fill="#EBCB8B" /></>,
-    cake: <><rect x="8" y="30" width="28" height="7" rx="2" {...p} /><rect x="12" y="22" width="20" height="8" rx="2" {...p} /><rect x="16" y="15" width="12" height="7" rx="2" {...p} /><path d="M22 15v-5" {...p} /><circle cx="22" cy="8" r="1.6" fill="#EBCB8B" /></>,
+    camera: <><rect x="6" y="15" width="32" height="20" rx="4" {...p} /><path d="M15 15l2-5h10l2 5" {...p} /><circle cx="22" cy="25" r="6.5" {...p} /><circle cx="22" cy="25" r="2.4" fill={color} /></>,
+    cake: <><rect x="8" y="30" width="28" height="7" rx="2" {...p} /><rect x="12" y="22" width="20" height="8" rx="2" {...p} /><rect x="16" y="15" width="12" height="7" rx="2" {...p} /><path d="M22 15v-5" {...p} /><circle cx="22" cy="8" r="1.6" fill={color} /></>,
     plate: <><circle cx="22" cy="22" r="13" {...p} /><circle cx="22" cy="22" r="7.5" {...p} /><path d="M4 9v10M7 9v10M4 14h3M40 9v22" {...p} /></>,
     glass: <><path d="M16 6h12l-1.5 12a4.5 4.5 0 0 1-9 0z" {...p} /><path d="M22 22v13M16 37h12" {...p} /><path d="M19 12h6" {...p} /></>,
     rings: <><circle cx="16" cy="25" r="9" {...p} /><circle cx="28" cy="25" r="9" {...p} /><path d="M13 13l3-4 3 4-3 3z" {...p} /></>,
