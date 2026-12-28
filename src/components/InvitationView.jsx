@@ -64,10 +64,8 @@ function Section({ title, children, full, accent, id, anim, delay, banner, bold 
   )
 }
 
-/** One venue: name, address, time, date block, embedded Google map and a directions link. */
-function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single, inHero }) {
-  const day = parseDay(ev.date) ?? parseDay(fallbackDate)
-  const time = fmtTime(ev.time)
+/** One venue: a small venue name, then the embedded Google map and a directions link (date and time live in the hero). */
+function VenueCard({ ev, accent, id, anim, banner, delay, single, inHero }) {
   const q = mapQuery(ev)
   const link = safeUrl(ev.map_url) ?? (q ? mapDirections(q) : null)
   const embedQ = useDebounced(q, 700)
@@ -76,15 +74,11 @@ function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single, 
     <Reveal on={anim} delay={delay} className={single ? '@3xl:basis-[min(100%,42rem)]' : '@3xl:basis-[calc(50%-0.75rem)]'}>
       <section className="flex h-full flex-col rounded-2xl border px-5 py-7 text-center @3xl:px-8 @3xl:py-9" style={hairline}>
         <Heading title={ev.title || 'Venue'} accent={accent} id={id} banner={banner} />
-        {!inHero && ev.venue && <p className="mt-5 font-display text-2xl leading-tight @3xl:text-3xl">{ev.venue}</p>}
-        {!inHero && ev.address && <p className="mt-1 text-sm opacity-75 @3xl:text-base">{ev.address}</p>}
-        {!inHero && time && <p className="mt-3 text-xs font-medium uppercase tracking-[0.25em] opacity-70 @3xl:text-sm">At {time}</p>}
+        {ev.venue && <p className="mt-4 font-display text-base font-semibold leading-snug @3xl:text-lg">{ev.venue}</p>}
+        {!inHero && ev.address && <p className="mt-0.5 text-xs opacity-75 @3xl:text-sm">{ev.address}</p>}
         {!inHero && ev.note && <p className="mx-auto mt-3 max-w-sm text-sm italic opacity-80 @3xl:text-base">{String(ev.note)}</p>}
         {!inHero && ev.attire && <p className="mt-2 text-xs uppercase tracking-[0.18em] opacity-70 @3xl:text-sm">Attire: {String(ev.attire)}</p>}
-        {!inHero && day && <>
-          <div className="mt-4 flex items-center justify-center gap-4 text-xs uppercase tracking-[0.18em] @3xl:text-sm"><span className="opacity-75">{format(day, 'EEEE')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="font-display text-4xl normal-case tracking-normal @3xl:text-5xl">{format(day, 'd')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="opacity-75">{format(day, 'MMMM')}</span></div>
-          <p className="mt-1 text-sm opacity-70">{format(day, 'yyyy')}</p></>}
-        <div className="mt-auto pt-6">
+        <div className="pt-6">
           {embedQ && <div className="overflow-hidden rounded-xl border" style={hairline}><iframe title={`Map of ${ev.venue || ev.title || 'the venue'}`} src={mapEmbed(embedQ)} loading="lazy" referrerPolicy="no-referrer" className="block h-60 w-full border-0 @3xl:h-72" /></div>}
           {link && <a href={link} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block rounded-full border px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] transition hover:opacity-80 @3xl:text-sm" style={{ borderColor: accent, color: accent }}>Get directions</a>}
         </div>
@@ -484,7 +478,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {showCountdown && <Countdown date={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} />}
             {day && <DayCard day={day} time={fmtTime(firstEv?.time)} rawTime={firstEv?.time} place={firstEv ? mapQuery(firstEv) : data.venue} couple={data.couple_name} slug={data.slug} {...sec} />}
             {c.story && <Section title="Our Story" full {...sec}><p className="whitespace-pre-line">{c.story}</p></Section>}
-            {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} inHero={i === 0} ev={ev} fallbackDate={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
+            {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} inHero={i === 0} ev={ev} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
             {gallery.length > 0 && mediaUrl && <Gallery photos={gallery} mediaUrl={mediaUrl} accent={accent} gold={gold} id={art} anim={anim} banner={banner} preview={preview} />}
             {cardOn && dressBlock}
             {lines(c.schedule).length > 0 && (cardOn ? <ScheduleCard items={lines(c.schedule)} accent={accent} anim={anim} /> : <Section title="Wedding Day Timeline" full {...sec} delay={0.05}><Timeline items={lines(c.schedule)} accent={accent} anim={anim} /></Section>)}
