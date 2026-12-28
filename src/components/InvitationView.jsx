@@ -405,6 +405,14 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const [reopened, setReopened] = useState(false)
   const [dlg, setDlg] = useState(null)
   const closeDlg = useCallback(() => setDlg(null), [])
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    if (preview) return undefined
+    const on = () => setStuck(window.scrollY > window.innerHeight * 0.7)
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [preview])
   const music = useMusic(musicSrc, !preview && !coverOn)
   const overlay = Math.min(80, Math.max(0, Number(c.hero_overlay ?? 38))) / 100
   const banner = base.banner === true
@@ -418,7 +426,6 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const day = parseDay(data.wedding_date)
   const faq = (Array.isArray(c.faq) ? c.faq : []).filter((x) => x && typeof x === 'object' && String(x.q ?? '').trim()).map((x) => ({ q: String(x.q).trim(), a: String(x.a ?? '').trim() })).slice(0, 8)
   const live = safeUrl(c.livestream_url)
-  const deadline = data.rsvp_deadline ? new Date(data.rsvp_deadline) : null
   const firstEv = events[0]
   const dressBlock = (c.dress_code || palette.length > 0) ? <Section title="Dress Code" {...(cardOn ? { full: true } : {})} {...sec}><Palette label={c.dress_code} colors={palette} /></Section> : null
   const heroInk = heroImg ? '#FFFEFA' : ink, heroAccent = heroImg ? '#E9D5A6' : gold
@@ -467,11 +474,11 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {c.gift_info && <Section title="Gifts" {...sec} delay={0.08}><p className="whitespace-pre-line">{c.gift_info}</p></Section>}
             {faq.length > 0 && <Section title="Questions & Answers" full {...sec}><Faq items={faq} accent={accent} /></Section>}
             {live && <Section title="Live Stream" full {...sec}><p>{c.livestream_note ? String(c.livestream_note) : "Can't make it in person? Join us online."}</p><a href={live} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block rounded-full border px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] transition hover:opacity-80 @3xl:text-sm" style={{ borderColor: accent, color: accent }}>Watch live</a></Section>}
-            {data.rsvp_open && <Section title="RSVP" full {...sec}><p className="font-display text-2xl @3xl:text-3xl">Be our guest</p><p className="mt-2">{deadline && !Number.isNaN(deadline.getTime()) ? `Kindly respond by ${format(deadline, 'MMMM d, yyyy')}.` : "We can't wait to celebrate with you."}</p><div className="mt-5"><button type="button" onClick={() => setDlg('rsvp')} aria-haspopup="dialog" className={`${btnCls} cursor-pointer transition hover:scale-105`} style={{ background: accent, color: onColor(accent) }}>RSVP</button></div></Section>}
             {(data.guestbook || data.photos) && <Section title="Memories" full {...sec}><p className="mx-auto max-w-md">{data.guestbook ? 'Leave us a wish, a memory or a message for our day.' : 'Share your photos from our day.'}</p><div className="mt-5"><button type="button" onClick={() => setDlg('guestbook')} aria-haspopup="dialog" className={`${btnCls} cursor-pointer transition hover:scale-105`} style={{ background: accent, color: onColor(accent) }}>{data.guestbook ? 'Sign our guestbook' : 'Share your photos'}</button></div></Section>}
           </div>
         </div>
         <footer className="px-6 pb-10 pt-4 text-center @3xl:pb-14"><Ornament id={art} accent={gold} className="mb-4 opacity-70" />{coverOn && coverStyle === 'envelope' && <button type="button" onClick={() => { setReopened(true); setOpened(false) }} className="mb-4 text-sm underline underline-offset-4 opacity-80 transition hover:opacity-100" style={{ color: accent }}>Open the envelope again</button>}<p className="text-[0.65rem] uppercase tracking-[0.3em] opacity-60 @3xl:text-xs">Made with EverAfter</p></footer>
+        {data.rsvp_open && !preview && createPortal(<div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center"><button type="button" onClick={() => setDlg('rsvp')} aria-haspopup="dialog" tabIndex={stuck && !dlg ? 0 : -1} aria-hidden={!(stuck && !dlg)} className={`${btnCls} cursor-pointer transition duration-300 hover:scale-105 ${stuck && !dlg ? 'pointer-events-auto translate-y-0 opacity-100' : 'translate-y-6 opacity-0'}`} style={{ background: accent, color: onColor(accent), boxShadow: '0 14px 32px -10px rgba(0,0,0,.55)' }}>RSVP</button></div>, document.body)}
         <Modal open={dlg === 'rsvp'} onClose={closeDlg} kicker="RSVP" title={data.couple_name} accent={accent}><RsvpForm slug={data.slug} data={data} accent={accent} preview={preview || demo} onClose={closeDlg} /></Modal>
         <Modal open={dlg === 'guestbook'} onClose={closeDlg} kicker="Guestbook" title={data.guestbook ? 'Sign our guestbook' : 'Share your photos'} accent={accent}><GuestbookPanel slug={data.slug} data={data} accent={accent} preview={preview || demo} /></Modal>
         {musicSrc && <MusicButton playing={music.playing} onClick={music.toggle} title={c.music_title} bg={bg} accent={accent} />}
