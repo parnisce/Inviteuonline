@@ -1,7 +1,7 @@
 import { addDays, addHours, format, getDay, getDaysInMonth, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Backdrop, Drift, DriedSprig, Emblem, MonogramMark, Names, Ornament, PeonySpray, Polaroid, ScheduleIcon, initialsOf, onColor, scheduleIconKind } from '@/components/invitation/TemplateArt'
+import { Backdrop, Drift, DriedSprig, Emblem, MonogramMark, Names, Ornament, PeonySpray, ArchPhoto, Polaroid, ScheduleIcon, initialsOf, onColor, scheduleIconKind } from '@/components/invitation/TemplateArt'
 import EnvelopeCover from '@/components/invitation/EnvelopeCover'
 import GuestbookPanel from '@/components/invitation/GuestbookPanel'
 import Modal from '@/components/invitation/Modal'
@@ -409,7 +409,8 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const gallery = lines(data.gallery)
   const photo = c.hero_image && mediaUrl ? mediaUrl(c.hero_image) : null
   const polaroidImg = base.polaroid ? photo : null // some templates show the photo as a taped polaroid instead of a full-bleed background
-  const heroImg = base.polaroid ? null : photo
+  const archImg = base.arch ? photo : null // others frame it in an arched window with a gold border
+  const heroImg = base.polaroid || base.arch ? null : photo
   const monoSrc = c.monogram_image && mediaUrl ? mediaUrl(c.monogram_image) : null
   const monoText = String(c.monogram_text ?? '').trim().slice(0, 5)
   const musicSrc = c.music_url && audioUrl ? audioUrl(c.music_url) : null
@@ -462,15 +463,16 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             <div className="absolute inset-0 -z-10" style={{ background: `linear-gradient(180deg, rgba(11,38,31,${overlay * 0.75}) 0%, rgba(11,38,31,${overlay}) 55%, rgba(11,38,31,${Math.min(0.9, overlay + 0.2)}) 100%)` }} />
             <div className="pointer-events-none absolute inset-3 -z-10 border @3xl:inset-6" style={{ borderColor: 'rgba(255,254,250,0.4)' }} />
           </>) : <><Backdrop id={art} bg={bg} accent={accent} gold={gold} /><Drift id={art} accent={accent} /></>}
-          <div className={`mx-auto flex w-full max-w-[1440px] flex-col items-center px-8 text-center @3xl:px-12 @5xl:px-16 ${topAligned ? 'min-h-[42rem] justify-start pb-24 pt-16 @3xl:min-h-[50rem] @3xl:pt-20 @5xl:min-h-[54rem]' : 'min-h-[36rem] justify-center py-20 @3xl:min-h-[40rem] @5xl:min-h-[46rem]'} ${art === 'boho' && !heroImg ? '!pb-56 @3xl:!pb-[24rem]' : ''}`}>
+          <div className={`mx-auto flex w-full max-w-[1440px] flex-col items-center px-8 text-center @3xl:px-12 @5xl:px-16 ${topAligned ? 'min-h-[42rem] justify-start pb-24 pt-16 @3xl:min-h-[50rem] @3xl:pt-20 @5xl:min-h-[54rem]' : art === 'loveletters' ? 'min-h-[36rem] justify-center pb-20 pt-[calc(min(34cqw,19rem)_+_3.5rem)] @3xl:min-h-[40rem] @5xl:min-h-[46rem]' : 'min-h-[36rem] justify-center py-20 @3xl:min-h-[40rem] @5xl:min-h-[46rem]'} ${art === 'boho' && !heroImg ? '!pb-56 @3xl:!pb-[24rem]' : ''} ${art === 'wildflower' && !heroImg ? '!pb-40 @3xl:!pb-48' : ''}`}>
             {(monoSrc || monoText || (!heroImg && base.emblem)) && <div className={`${anim ? 'ea-rise' : ''} mb-3 @3xl:mb-5`} style={{ '--d': '0s' }}>{monoSrc || monoText ? <MonogramMark src={monoSrc} text={monoText} gold={heroAccent} ink={heroInk} className="h-16 text-sm @3xl:h-24 @3xl:text-lg" /> : <Emblem kind={base.emblem} gold={gold} ink={ink} initials={initialsOf(data.couple_name)} className="h-14 w-auto @3xl:h-20" />}</div>}
             <p className={`${anim ? 'ea-rise' : ''} text-[0.7rem] font-medium uppercase tracking-[0.38em] @3xl:text-sm ${art === 'brown' ? 'max-w-[56%] leading-relaxed' : ''}`} style={{ color: heroImg ? heroAccent : ink, '--d': '0.1s' }}>{c.tagline || 'The wedding of'}</p>
             <Names couple={c.headline || data.couple_name} kind={nameKind} gold={heroImg ? '#E9D5A6' : gold} className={`${anim ? 'ea-rise' : ''} mt-4 @3xl:mt-6 ${NAME_SIZE[nameKind]}`} style={{ '--d': '0.3s', color: heroInk, textShadow: heroImg ? '0 2px 24px rgba(0,0,0,0.35)' : undefined }} />
             <div className={`${anim ? 'ea-rise' : ''} my-5 @3xl:my-8`} style={{ '--d': '0.55s' }}><Ornament id={art} accent={heroImg ? '#E9D5A6' : gold} className="!w-44 @3xl:!w-56" /></div>
             <HeroInfo ev={firstEv} day={parseDay(firstEv?.date) ?? day} fallbackVenue={data.venue} anim={anim} />
             {polaroidImg && <div className={`${anim ? 'ea-rise' : ''} mt-10 w-full @3xl:mt-14`} style={{ '--d': '0.95s' }}><Polaroid src={polaroidImg} /></div>}
+            {archImg && <div className={`${anim ? 'ea-rise' : ''} mt-10 w-full @3xl:mt-14`} style={{ '--d': '0.95s' }}><ArchPhoto src={archImg} gold={gold} /></div>}
             {data.rsvp_open && <div className={`${anim ? 'ea-rise' : ''} mt-8 @3xl:mt-11`} style={{ '--d': '1s' }}>{cta('rsvp', 'RSVP')}</div>}
-            {!topAligned && !polaroidImg && <div className={`${anim ? 'ea-fade' : ''} absolute inset-x-0 bottom-6 flex justify-center @3xl:bottom-9`} style={{ '--d': '1.6s' }} aria-hidden="true"><svg className={`h-6 w-6 ${anim ? 'ea-bob' : ''}`} viewBox="0 0 24 24" fill="none" stroke={heroAccent} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></div>}
+            {!topAligned && !polaroidImg && !archImg && <div className={`${anim ? 'ea-fade' : ''} absolute inset-x-0 bottom-6 flex justify-center @3xl:bottom-9`} style={{ '--d': '1.6s' }} aria-hidden="true"><svg className={`h-6 w-6 ${anim ? 'ea-bob' : ''}`} viewBox="0 0 24 24" fill="none" stroke={heroAccent} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></div>}
           </div>
         </header>
         <div className="mx-auto w-full max-w-[1440px] px-6 pb-6 pt-6 @3xl:px-12 @5xl:px-16">
