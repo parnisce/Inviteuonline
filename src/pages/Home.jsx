@@ -8,6 +8,7 @@ import DashboardPreview from '@/components/landing/DashboardPreview'
 import QRSection from '@/components/landing/QRSection'
 import Pricing from '@/components/landing/Pricing'
 import Testimonials from '@/components/landing/Testimonials'
+import { SITE } from '@/lib/site'
 import FAQ from '@/components/landing/FAQ'
 import CTA from '@/components/landing/CTA'
 
@@ -16,7 +17,7 @@ export default function Home() {
   return (
     <PublicLayout>
       <Hero /><Features /><HowItWorks /><Templates /><DashboardPreview /><QRSection />
-      <Pricing /><Testimonials /><FAQ /><CTA />
+      <Pricing />{SITE.showTestimonials && <Testimonials />}<FAQ /><CTA />
     </PublicLayout>
   )
 }

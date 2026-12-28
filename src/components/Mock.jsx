@@ -12,7 +12,8 @@ export function Qr({ value, className = 'h-24 w-24', dark = '#102F26' }) {
 }
 
 /** Sample couple used in all marketing mock-ups. Clearly demo content. */
-export const DEMO = { names: 'Olivia & James', url: 'everafter.app/w/olivia-and-james', date: 'May 2, 2027' }
+// The demo QR points at this site's own sample invitation, never at a domain the business does not control.
+export const DEMO = { names: 'Olivia & James', url: `${typeof window === 'undefined' ? 'localhost' : window.location.host}/templates/preview/floral`, date: 'May 2, 2027' }
 
 export function PhoneInvite({ className = '' }) {
   return (

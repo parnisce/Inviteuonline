@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /admin
+Disallow: /checkin
+Disallow: /coordinator
+Disallow: /auth/
+
+Sitemap: https://inviteuonline.pages.dev/sitemap.xml
