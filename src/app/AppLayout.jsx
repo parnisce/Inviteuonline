@@ -40,12 +40,12 @@ export default function AppLayout() {
         {open && <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-deep/40 lg:hidden" onClick={() => setOpen(false)} />}
         <div className="min-w-0">
           <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-ivory/90 px-5 backdrop-blur print:hidden">
-            <div className="flex items-center gap-3"><button type="button" onClick={() => setOpen(true)} className="lg:hidden" aria-label="Open menu"><Icon name="menu" /></button>
-              <p className="text-sm font-semibold text-forest">{wedding.couple_name} Wedding{wedding.wedding_date ? ` · ${dateFmt(wedding.wedding_date)}` : ''}</p></div>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3"><button type="button" onClick={() => setOpen(true)} className="shrink-0 lg:hidden" aria-label="Open menu"><Icon name="menu" /></button>
+              <p className="truncate text-sm font-semibold text-forest">{wedding.couple_name} Wedding{wedding.wedding_date ? ` · ${dateFmt(wedding.wedding_date)}` : ''}</p></div>
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <Notifications />
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest text-xs font-semibold text-warm" aria-hidden="true">{initials}</span>
-              <button type="button" onClick={async () => { await signOut(); navigate('/login', { replace: true }) }} className="rounded-md border border-line bg-warm px-3 py-1.5 text-sm font-semibold text-forest hover:border-forest">Log out</button>
+              <button type="button" onClick={async () => { await signOut(); navigate('/login', { replace: true }) }} className="whitespace-nowrap rounded-md border border-line bg-warm px-3 py-1.5 text-sm font-semibold text-forest hover:border-forest">Log out</button>
             </div>
           </header>
           {ent?.status === 'past_due' && ent.grace_until && <div role="alert" className="border-b border-clay/40 bg-clay/10 px-5 py-2.5 text-sm text-forest">Your last payment failed. Everything keeps working until {dateFmt(ent.grace_until)}, then your workspace becomes read-only (data is never deleted). <Link to="/app/subscription" className="font-semibold underline">Update billing</Link></div>}

@@ -10,7 +10,7 @@ export function TemplatePreview({ t, theme }) {
   return (
     <div className="@container relative isolate aspect-[3/4] overflow-hidden rounded-xl border border-line text-center" style={{ background: bg, color: ink }}>
       <Backdrop id={t.art ?? t.id} bg={bg} accent={accent} gold={gold} />
-      <div className={`relative flex h-full flex-col items-center px-[8cqw] ${top ? 'justify-start pt-[12cqw]' : 'justify-center'}`}>
+      <div className={`relative flex h-full flex-col items-center px-[8cqw] ${top ? 'justify-start pt-[12cqw]' : t.art === 'loveletters' ? 'justify-start pt-[50cqw]' : 'justify-center'}`}>
         {t.emblem && <Emblem kind={t.emblem} gold={gold} ink={ink} className="mb-[2cqw] h-[11cqw] w-auto" />}
         <p className="text-[2.6cqw] font-medium uppercase tracking-[0.3em]">The Wedding of</p>
         <Names couple="Olivia & James" kind={t.names} gold={gold} className="mt-[3cqw]" style={{ fontSize: size, lineHeight: 1.08 }} />
