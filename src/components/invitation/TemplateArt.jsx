@@ -242,14 +242,15 @@ export function DriedSprig({ className, flip = false }) {
 }
 
 /** Wax seal with an embossed heart. */
-export function WaxSeal({ className, tone = '#C7A778' }) {
+export function WaxSeal({ className, tone = '#C7A778', initials, ink = '#7A5A2A' }) {
   const g = useUid()
   return (
     <svg viewBox="0 0 80 80" className={className} aria-hidden="true">
       <defs><radialGradient id={g} cx=".35" cy=".3" r=".9"><stop offset="0" stopColor="#E9D3A8" /><stop offset=".6" stopColor={tone} /><stop offset="1" stopColor="#9C7B48" /></radialGradient></defs>
       <path d="M40 4C52 2 60 8 66 14C74 18 78 28 76 40C78 52 72 62 64 68C58 76 48 80 40 77C30 80 22 74 16 68C6 62 2 52 4 40C2 28 8 18 16 13C22 6 30 3 40 4Z" fill={`url(#${g})`} />
       <circle cx="40" cy="40" r="25" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="1.6" />
-      <path d="M40 54C26 44 22 35 28 29C33 24 38 27 40 32C42 27 47 24 52 29C58 35 54 44 40 54Z" fill="#B28F58" stroke="#fff" strokeOpacity=".5" strokeWidth="1.4" />
+      {initials ? <text x="40" y="49" textAnchor="middle" fontSize="23" fill={ink} fillOpacity=".85" style={{ fontFamily: 'var(--font-display)', fontWeight: 600, letterSpacing: '0.02em' }}>{initials}</text>
+        : <path d="M40 54C26 44 22 35 28 29C33 24 38 27 40 32C42 27 47 24 52 29C58 35 54 44 40 54Z" fill="#B28F58" stroke="#fff" strokeOpacity=".5" strokeWidth="1.4" />}
     </svg>
   )
 }
@@ -297,6 +298,7 @@ export function Names({ couple, kind = 'serif', gold, className = '', as: Tag = 
 /** Frame drawn around the title block. */
 function Frame({ kind, gold }) {
   const base = 'pointer-events-none absolute -z-10'
+  if (kind === 'thin') return <div className={cls(base, 'inset-4 border @3xl:inset-8')} style={{ borderColor: gold, opacity: 0.55 }} />
   if (kind === 'double') return <><div className={cls(base, 'inset-3 border-2 @3xl:inset-5')} style={{ borderColor: gold }} /><div className={cls(base, 'inset-5 border @3xl:inset-7')} style={{ borderColor: gold, opacity: 0.7 }} /></>
   const shape = kind === 'round' ? 'rounded-[3.5rem] left-1/2 -translate-x-1/2 w-[min(88cqw,40rem)] inset-y-5' : kind === 'oval' ? 'rounded-t-full rounded-b-[5rem] left-1/2 -translate-x-1/2 w-[min(80cqw,36rem)] inset-y-5' : 'rounded-t-full left-1/2 -translate-x-1/2 w-[min(80cqw,36rem)] inset-y-5'
   return <div className={cls(base, shape, 'border-[1.5px]')} style={{ borderColor: gold }} />
@@ -311,6 +313,46 @@ function GreenBand({ className, green }) {
   return <svg viewBox="0 0 400 70" preserveAspectRatio="none" className={className} aria-hidden="true"><path d="M0 0H400V38C300 72 100 72 0 38Z" fill={green} /><path d="M0 48C100 82 300 82 400 48" fill="none" stroke="#B8976B" strokeWidth="1.2" opacity=".8" /></svg>
 }
 
+/** Soft sea waves along the bottom and a low gold sun (Coastal Vows). */
+function Coastal({ className, accent, gold }) {
+  const w = (d, o) => <path d={d} fill={accent} fillOpacity={o} />
+  return (
+    <div className={className}>
+      <svg viewBox="0 0 120 120" className="absolute right-[7cqw] top-[12cqw] w-[20cqw] max-w-[9rem]" aria-hidden="true"><circle cx="60" cy="60" r="58" fill={gold} fillOpacity=".12" /><circle cx="60" cy="60" r="40" fill={gold} fillOpacity=".22" /><circle cx="60" cy="60" r="24" fill={gold} fillOpacity=".55" /></svg>
+      <svg viewBox="0 0 400 130" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[26cqw] max-h-[14rem] w-full" aria-hidden="true">
+        {w('M0 58C50 38 100 78 160 58C220 38 280 78 340 58C370 48 390 52 400 56V130H0Z', 0.09)}
+        {w('M0 78C60 56 120 98 190 76C250 58 320 94 400 72V130H0Z', 0.15)}
+        {w('M0 100C70 82 140 116 220 98C290 84 350 110 400 96V130H0Z', 0.26)}
+        <path d="M0 78C60 56 120 98 190 76C250 58 320 94 400 72" fill="none" stroke={gold} strokeWidth="1.4" strokeOpacity=".7" />
+      </svg>
+    </div>
+  )
+}
+
+/** Three stacked arches and a sun, in earthy tones (Boho Sunset). */
+function BohoArches({ className, accent, gold }) {
+  const arch = (x, w, top, o) => { const r = w / 2; return <path d={`M${x} 220V${top + r}A${r} ${r} 0 0 1 ${x + w} ${top + r}V220Z`} fill={accent} fillOpacity={o} /> }
+  return (
+    <svg viewBox="0 0 300 220" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true">
+      {arch(10, 280, 36, 0.12)}{arch(46, 208, 62, 0.2)}{arch(82, 136, 92, 0.32)}
+      <circle cx="150" cy="150" r="24" fill={gold} fillOpacity=".75" />
+      {Array.from({ length: 13 }, (_, i) => { const a = Math.PI + (i * Math.PI) / 12; return <circle key={i} cx={150 + Math.cos(a) * 36} cy={150 + Math.sin(a) * 36} r="1.7" fill={gold} /> })}
+      {[[24, 40], [276, 52], [40, 24], [262, 26]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.2" fill={gold} fillOpacity=".7" />)}
+    </svg>
+  )
+}
+
+/** A single olive sprig (Sand Minimal). */
+function OliveSprig({ className, gold, bg }) {
+  return (
+    <svg viewBox="0 0 120 60" className={className} aria-hidden="true" fill="none">
+      <rect x="0" y="23" width="120" height="18" fill={bg} />
+      <path d="M4 32C34 24 82 24 116 32" stroke={gold} strokeWidth="1.3" strokeLinecap="round" />
+      {[16, 32, 48, 64, 80, 96].map((x, i) => { const y = 28 + Math.sin(i * 0.5) * 1.5; return <g key={x} fill={gold} fillOpacity=".7"><path d={`M${x} ${y}C${x + 3} ${y - 9} ${x + 10} ${y - 12} ${x + 12} ${y - 11}C${x + 11} ${y - 3} ${x + 7} ${y + 1} ${x} ${y}Z`} /><path d={`M${x + 4} ${y + 1}C${x + 7} ${y + 10} ${x + 14} ${y + 13} ${x + 16} ${y + 12}C${x + 15} ${y + 4} ${x + 11} ${y} ${x + 4} ${y + 1}Z`} /></g> })}
+    </svg>
+  )
+}
+
 export function Backdrop({ id, bg, accent, gold, className = '' }) {
   const u = useUid()
   const corner = 'pointer-events-none absolute -z-10'
@@ -322,11 +364,14 @@ export function Backdrop({ id, bg, accent, gold, className = '' }) {
   else if (id === 'botanical') body = <><Wash accent={accent} className={cls(corner, 'inset-0 h-full w-full')} /><BotanicalSide u={`${u}l`} className={cls(corner, 'left-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /><BotanicalSide u={`${u}r`} flip className={cls(corner, 'right-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /></>
   else if (id === 'brown') body = <><Grain className={cls(corner, 'inset-0 h-full w-full')} /><DriedSprig className={cls(corner, 'left-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /><DriedSprig flip className={cls(corner, 'right-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /></>
   else if (id === 'green') body = <GreenBand green={accent} className={cls(corner, 'left-0 top-0 h-[5.5rem] w-full @3xl:h-[8rem]')} />
+  else if (id === 'coastal') body = <Coastal accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
+  else if (id === 'boho') body = <BohoArches accent={accent} gold={gold} className={cls(corner, 'bottom-0 left-1/2 w-[min(84cqw,36rem)] -translate-x-1/2')} />
+  else if (id === 'sand') body = <OliveSprig gold={gold} bg={bg} className={cls(corner, 'left-1/2 top-[-0.85rem] w-[7rem] -translate-x-1/2 @3xl:top-[-0.4rem] @3xl:w-[9rem]')} />
   else if (id === 'modern') body = <><MountainScene className={cls(corner, 'inset-0 h-full w-full')} /><CoupleSilhouette className={cls(corner, 'bottom-0 left-1/2 h-[min(19rem,46%)] w-auto -translate-x-1/2')} /></>
   const t = TEMPLATE_FRAME[id]
   return <div className={cls('pointer-events-none absolute inset-0 -z-20', className)} aria-hidden="true"><div className="absolute inset-0 -z-30" style={{ background: bg }} />{body}{t && <Frame kind={t} gold={gold} />}</div>
 }
-const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval', green: 'double' }
+const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval', green: 'double', sand: 'thin' }
 
 /** Small ornamental divider (line · ornament · line). */
 export function Ornament({ id, accent, className = '' }) {
