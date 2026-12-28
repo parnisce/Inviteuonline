@@ -459,8 +459,10 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
       <article className="w-full" style={{ background: bg, color: ink }}>
         <header className="relative isolate overflow-hidden" style={{ color: heroInk }}>
           {heroImg ? (<>
-            <img src={heroImg} alt="" className={`absolute inset-0 -z-20 h-full w-full object-cover ${anim ? 'ea-kenburns' : ''}`} />
-            <div className="absolute inset-0 -z-10" style={{ background: `linear-gradient(180deg, rgba(11,38,31,${overlay * 0.75}) 0%, rgba(11,38,31,${overlay}) 55%, rgba(11,38,31,${Math.min(0.9, overlay + 0.2)}) 100%)` }} />
+            <img src={heroImg} alt="" className={`absolute inset-0 -z-40 h-full w-full object-cover ${anim ? 'ea-kenburns' : ''}`} />
+            <div className="absolute inset-0 -z-30" style={{ background: `linear-gradient(180deg, rgba(11,38,31,${overlay * 0.75}) 0%, rgba(11,38,31,${overlay}) 55%, rgba(11,38,31,${Math.min(0.9, overlay + 0.2)}) 100%)` }} />
+            <Backdrop id={art} bg={bg} accent={accent} gold={gold} photo />
+            <Drift id={art} accent={accent} />
             <div className="pointer-events-none absolute inset-3 -z-10 border @3xl:inset-6" style={{ borderColor: 'rgba(255,254,250,0.4)' }} />
           </>) : <><Backdrop id={art} bg={bg} accent={accent} gold={gold} /><Drift id={art} accent={accent} /></>}
           <div className={`mx-auto flex w-full max-w-[1440px] flex-col items-center px-8 text-center @3xl:px-12 @5xl:px-16 ${topAligned ? 'min-h-[42rem] justify-start pb-24 pt-16 @3xl:min-h-[50rem] @3xl:pt-20 @5xl:min-h-[54rem]' : art === 'loveletters' ? 'min-h-[36rem] justify-center pb-20 pt-[calc(min(34cqw,19rem)_+_3.5rem)] @3xl:min-h-[40rem] @5xl:min-h-[46rem]' : 'min-h-[36rem] justify-center py-20 @3xl:min-h-[40rem] @5xl:min-h-[46rem]'} ${art === 'boho' && !heroImg ? '!pb-56 @3xl:!pb-[24rem]' : ''} ${art === 'wildflower' && !heroImg ? '!pb-40 @3xl:!pb-48' : ''}`}>

@@ -346,7 +346,7 @@ function BohoArches({ className, accent, gold }) {
 function OliveSprig({ className, gold, bg }) {
   return (
     <svg viewBox="0 0 120 60" className={className} aria-hidden="true" fill="none">
-      <rect x="0" y="23" width="120" height="18" fill={bg} />
+      {bg && <rect x="0" y="23" width="120" height="18" fill={bg} />}
       <path d="M4 32C34 24 82 24 116 32" stroke={gold} strokeWidth="1.3" strokeLinecap="round" />
       {[16, 32, 48, 64, 80, 96].map((x, i) => { const y = 28 + Math.sin(i * 0.5) * 1.5; return <g key={x} fill={gold} fillOpacity=".7"><path d={`M${x} ${y}C${x + 3} ${y - 9} ${x + 10} ${y - 12} ${x + 12} ${y - 11}C${x + 11} ${y - 3} ${x + 7} ${y + 1} ${x} ${y}Z`} /><path d={`M${x + 4} ${y + 1}C${x + 7} ${y + 10} ${x + 14} ${y + 13} ${x + 16} ${y + 12}C${x + 15} ${y + 4} ${x + 11} ${y} ${x + 4} ${y + 1}Z`} /></g> })}
     </svg>
@@ -354,11 +354,11 @@ function OliveSprig({ className, gold, bg }) {
 }
 
 /** Night sky: a soft glow, scattered gold stars and a crescent moon (Midnight Stars). */
-function Midnight({ className, gold, bg }) {
+function Midnight({ className, gold, bg, photo }) {
   const stars = Array.from({ length: 44 }, (_, i) => ({ x: (i * 37 + 11) % 100, y: (i * 53 + 7) % 92, s: 1.5 + ((i * 7) % 4) * 0.9, o: 0.3 + ((i * 13) % 6) * 0.1 }))
   return (
     <div className={className}>
-      <div className="absolute inset-0" style={{ background: `radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, ${gold} 16%, ${bg}) 0%, ${bg} 62%)` }} />
+      {!photo && <div className="absolute inset-0" style={{ background: `radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, ${gold} 16%, ${bg}) 0%, ${bg} 62%)` }} />}
       {stars.map((st, i) => <span key={i} className="absolute rounded-full" style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.s, height: st.s, background: gold, opacity: st.o }} />)}
       <svg viewBox="0 0 60 60" className="absolute right-[8cqw] top-[7cqw] w-[13cqw] max-w-[5.5rem]" aria-hidden="true"><path d="M38 5A26 26 0 1 0 55 44A21 21 0 1 1 38 5Z" fill={gold} fillOpacity=".9" /></svg>
       {[[16, 12], [78, 30], [24, 62], [86, 70]].map(([x, y], i) => <svg key={i} viewBox="0 0 20 20" className="absolute w-[3.2cqw] min-w-3 max-w-6" style={{ left: `${x}%`, top: `${y}%` }} aria-hidden="true"><path d="M10 0L12.2 7.8L20 10L12.2 12.2L10 20L7.8 12.2L0 10L7.8 7.8Z" fill={gold} /></svg>)}
@@ -515,10 +515,10 @@ function Blossoms({ className, gold }) {
 }
 
 /** Soft green floral wash with a frosted-glass arch over it (Frosted Arch). */
-function Frosted({ className, accent, gold }) {
+function Frosted({ className, accent, gold, photo }) {
   return (
     <div className={className}>
-      <div className="absolute inset-0" style={{ background: `radial-gradient(60% 38% at 12% 8%, rgba(255,255,255,.75), transparent), radial-gradient(55% 40% at 92% 26%, color-mix(in srgb, ${accent} 55%, white), transparent), radial-gradient(70% 45% at 20% 92%, color-mix(in srgb, ${accent} 60%, white), transparent), radial-gradient(60% 40% at 86% 96%, rgba(255,255,255,.6), transparent)` }} />
+      {!photo && <div className="absolute inset-0" style={{ background: `radial-gradient(60% 38% at 12% 8%, rgba(255,255,255,.75), transparent), radial-gradient(55% 40% at 92% 26%, color-mix(in srgb, ${accent} 55%, white), transparent), radial-gradient(70% 45% at 20% 92%, color-mix(in srgb, ${accent} 60%, white), transparent), radial-gradient(60% 40% at 86% 96%, rgba(255,255,255,.6), transparent)` }} />}
       <Blossoms gold={gold} className="absolute -left-[3cqw] top-[2%] w-[min(40cqw,15rem)]" />
       <Blossoms gold={gold} className="absolute -right-[3cqw] bottom-[2%] w-[min(40cqw,15rem)] rotate-180" />
       <div className="absolute inset-y-[4%] left-1/2 w-[min(84cqw,34rem)] -translate-x-1/2 rounded-b-[2.5rem] rounded-t-full border border-white/70 bg-white/30 shadow-[0_20px_60px_-24px_rgba(20,50,30,.5)] backdrop-blur-md" />
@@ -531,7 +531,7 @@ function BaroqueCorner({ className, gold, bg }) {
   const rose = (x, y, r) => <g transform={`translate(${x} ${y})`}>{Array.from({ length: 6 }, (_, i) => <ellipse key={i} cx="0" cy={-r * 0.62} rx={r * 0.42} ry={r * 0.62} fill="#FFFFFF" stroke={gold} strokeWidth=".7" transform={`rotate(${i * 60})`} />)}<circle r={r * 0.32} fill={gold} fillOpacity=".85" /></g>
   return (
     <svg viewBox="0 0 160 160" className={className} aria-hidden="true">
-      <rect x="0" y="0" width="160" height="160" fill={bg} />
+      {bg && <rect x="0" y="0" width="160" height="160" fill={bg} />}
       <path d="M12 150V62C12 34 34 12 62 12H150" fill="none" stroke={gold} strokeWidth="1.6" />
       <path d="M26 150V74C26 48 48 26 74 26H150" fill="none" stroke={gold} strokeWidth=".8" strokeOpacity=".7" />
       <path d="M44 120C34 100 40 78 58 70C74 64 86 78 78 90C72 98 60 94 62 86" fill="none" stroke={gold} strokeWidth="1.4" strokeLinecap="round" />
@@ -557,7 +557,7 @@ function Baroque({ className, gold, bg }) {
 }
 
 /** Deep red with a fine gold lattice and a darker curved band across the top (Crimson Gold). */
-function Crimson({ className, accent, bg }) {
+function Crimson({ className, accent, bg, photo }) {
   const u = useUid()
   return (
     <div className={className}>
@@ -565,7 +565,7 @@ function Crimson({ className, accent, bg }) {
         <defs><pattern id={`${u}lat`} width="44" height="44" patternUnits="userSpaceOnUse"><circle cx="22" cy="22" r="15" fill="none" stroke={accent} strokeWidth=".8" /><circle cx="0" cy="0" r="15" fill="none" stroke={accent} strokeWidth=".8" /><circle cx="44" cy="0" r="15" fill="none" stroke={accent} strokeWidth=".8" /><circle cx="0" cy="44" r="15" fill="none" stroke={accent} strokeWidth=".8" /><circle cx="44" cy="44" r="15" fill="none" stroke={accent} strokeWidth=".8" /></pattern></defs>
         <rect width="100%" height="100%" fill={`url(#${u}lat)`} opacity=".16" />
       </svg>
-      <div className="absolute inset-0" style={{ background: `radial-gradient(70% 50% at 50% 38%, color-mix(in srgb, ${bg} 70%, black) 0%, transparent 70%)`, opacity: 0.55 }} />
+      {!photo && <div className="absolute inset-0" style={{ background: `radial-gradient(70% 50% at 50% 38%, color-mix(in srgb, ${bg} 70%, black) 0%, transparent 70%)`, opacity: 0.55 }} />}
       <GreenBand green={`color-mix(in srgb, ${bg} 62%, black)`} className="absolute left-0 top-0 h-[4rem] w-full @3xl:h-[6rem]" />
     </div>
   )
@@ -582,11 +582,11 @@ function LoveLetters({ className, accent }) {
 }
 
 /** A string of pearls drawn as dotted strokes, forming a tall arch, with blossoms (Pearl Ivory). */
-function Pearl({ className, gold }) {
+function Pearl({ className, gold, photo }) {
   const d = 'M26 700V150A124 124 0 0 1 274 150V700'
   return (
     <div className={className}>
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(80% 45% at 50% 0%, rgba(255,255,255,.9), transparent 70%)' }} />
+      {!photo && <div className="absolute inset-0" style={{ background: 'radial-gradient(80% 45% at 50% 0%, rgba(255,255,255,.9), transparent 70%)' }} />}
       <svg viewBox="0 0 300 700" className="absolute left-1/2 top-[-2.2rem] w-[min(94cqw,46rem)] -translate-x-1/2 overflow-visible" aria-hidden="true" fill="none" strokeLinecap="round">
         <path d={d} stroke="#B9AE96" strokeWidth="13" strokeDasharray="0 20" transform="translate(0 1.6)" strokeOpacity=".55" />
         <path d={d} stroke="#CFC6B3" strokeWidth="12" strokeDasharray="0 20" />
@@ -610,22 +610,22 @@ export function ArchPhoto({ src, gold, className = '' }) {
   )
 }
 
-export function Backdrop({ id, bg, accent, gold, className = '' }) {
+export function Backdrop({ id, bg, accent, gold, photo = false, className = '' }) {
   const u = useUid()
   const corner = 'pointer-events-none absolute -z-10'
   let body = null
   if (id === 'floral') body = <><FloralCorner className={cls(corner, 'left-0 top-0 w-[min(46cqw,21rem)]')} /><FloralCorner className={cls(corner, 'bottom-0 right-0 w-[min(46cqw,21rem)] rotate-180')} /></>
   else if (id === 'minimalist') body = <><SwooshTL className={cls(corner, 'left-0 top-0 w-[min(52cqw,24rem)]')} bg={bg} green={accent} gold={gold} /><SwooshBR className={cls(corner, 'bottom-0 right-0 w-[min(52cqw,24rem)]')} green={accent} sage="#B9C9B0" gold={gold} /></>
   else if (id === 'classic') body = [['left-3 top-3 @3xl:left-5 @3xl:top-5', ''], ['right-3 top-3 @3xl:right-5 @3xl:top-5', '-scale-x-100'], ['bottom-3 left-3 @3xl:bottom-5 @3xl:left-5', '-scale-y-100'], ['bottom-3 right-3 @3xl:bottom-5 @3xl:right-5', 'scale-[-1]']].map(([pos, fl], i) => <Flourish key={i} gold={gold} className={cls(corner, pos, fl, 'w-[min(34cqw,11rem)]')} />)
-  else if (id === 'luxury') body = <Marble className={cls(corner, 'inset-0 h-full w-full')} />
-  else if (id === 'botanical') body = <><Wash accent={accent} className={cls(corner, 'inset-0 h-full w-full')} /><BotanicalSide u={`${u}l`} className={cls(corner, 'left-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /><BotanicalSide u={`${u}r`} flip className={cls(corner, 'right-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /></>
-  else if (id === 'brown') body = <><Grain className={cls(corner, 'inset-0 h-full w-full')} /><DriedSprig className={cls(corner, 'left-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /><DriedSprig flip className={cls(corner, 'right-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /></>
+  else if (id === 'luxury') body = photo ? null : <Marble className={cls(corner, 'inset-0 h-full w-full')} />
+  else if (id === 'botanical') body = <>{!photo && <Wash accent={accent} className={cls(corner, 'inset-0 h-full w-full')} />}<BotanicalSide u={`${u}l`} className={cls(corner, 'left-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /><BotanicalSide u={`${u}r`} flip className={cls(corner, 'right-[2cqw] top-1/2 h-[96%] w-auto -translate-y-1/2 max-w-[24cqw] @3xl:max-w-[44cqw]')} /></>
+  else if (id === 'brown') body = <>{!photo && <Grain className={cls(corner, 'inset-0 h-full w-full')} />}<DriedSprig className={cls(corner, 'left-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /><DriedSprig flip className={cls(corner, 'right-[-2cqw] top-[6%] w-[min(24cqw,9rem)] opacity-90')} /></>
   else if (id === 'green') body = <GreenBand green={accent} className={cls(corner, 'left-0 top-0 h-[5.5rem] w-full @3xl:h-[8rem]')} />
   else if (id === 'coastal') body = <Coastal accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
   else if (id === 'boho') body = <BohoArches accent={accent} gold={gold} className={cls(corner, 'bottom-0 left-1/2 w-[min(84cqw,36rem)] -translate-x-1/2')} />
-  else if (id === 'sand') body = <OliveSprig gold={gold} bg={bg} className={cls(corner, 'left-1/2 top-[-0.85rem] w-[7rem] -translate-x-1/2 @3xl:top-[-0.4rem] @3xl:w-[9rem]')} />
-  else if (id === 'modern') body = <><MountainScene className={cls(corner, 'inset-0 h-full w-full')} /><CoupleSilhouette className={cls(corner, 'bottom-0 left-1/2 h-[min(19rem,46%)] w-auto -translate-x-1/2')} /></>
-  else if (id === 'midnight') body = <Midnight gold={gold} bg={bg} className={cls(corner, 'inset-0')} />
+  else if (id === 'sand') body = <OliveSprig gold={gold} bg={photo ? null : bg} className={cls(corner, 'left-1/2 top-[-0.85rem] w-[7rem] -translate-x-1/2 @3xl:top-[-0.4rem] @3xl:w-[9rem]')} />
+  else if (id === 'modern') body = photo ? null : <><MountainScene className={cls(corner, 'inset-0 h-full w-full')} /><CoupleSilhouette className={cls(corner, 'bottom-0 left-1/2 h-[min(19rem,46%)] w-auto -translate-x-1/2')} /></>
+  else if (id === 'midnight') body = <Midnight gold={gold} bg={bg} photo={photo} className={cls(corner, 'inset-0')} />
   else if (id === 'tropical') body = <Tropical accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
   else if (id === 'lavender') body = <Lavender accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
   else if (id === 'editorial') body = <Editorial gold={gold} className={cls(corner, 'inset-0')} />
@@ -633,13 +633,13 @@ export function Backdrop({ id, bg, accent, gold, className = '' }) {
   else if (id === 'autumn') body = <Autumn accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
   else if (id === 'wildflower') body = <Wildflower accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
   else if (id === 'linebloom') body = <><LineBloom gold={gold} className={cls(corner, '-right-[6cqw] -top-[3cqw] w-[min(60cqw,27rem)] rotate-[6deg] opacity-90')} /><LineBloom gold={gold} className={cls(corner, '-bottom-[10cqw] -left-[12cqw] w-[min(34cqw,15rem)] -rotate-[28deg] opacity-45')} /></>
-  else if (id === 'frosted') body = <Frosted accent={accent} gold={gold} className={cls(corner, 'inset-0 overflow-hidden')} />
-  else if (id === 'baroque') body = <Baroque gold={gold} bg={bg} className={cls(corner, 'inset-0')} />
-  else if (id === 'crimson') body = <Crimson accent={accent} bg={bg} className={cls(corner, 'inset-0')} />
+  else if (id === 'frosted') body = <Frosted accent={accent} gold={gold} photo={photo} className={cls(corner, 'inset-0 overflow-hidden')} />
+  else if (id === 'baroque') body = <Baroque gold={gold} bg={photo ? null : bg} className={cls(corner, 'inset-0')} />
+  else if (id === 'crimson') body = <Crimson accent={accent} bg={bg} photo={photo} className={cls(corner, 'inset-0')} />
   else if (id === 'loveletters') body = <LoveLetters accent={accent} className={cls(corner, 'inset-0')} />
-  else if (id === 'pearl') body = <Pearl gold={gold} className={cls(corner, 'inset-0 overflow-hidden')} />
+  else if (id === 'pearl') body = <Pearl gold={gold} photo={photo} className={cls(corner, 'inset-0 overflow-hidden')} />
   const t = TEMPLATE_FRAME[id]
-  return <div className={cls('pointer-events-none absolute inset-0 -z-20', className)} aria-hidden="true"><div className="absolute inset-0 -z-30" style={{ background: bg }} />{body}{t && <Frame kind={t} gold={gold} />}</div>
+  return <div className={cls('pointer-events-none absolute inset-0 -z-20', className)} aria-hidden="true">{!photo && <div className="absolute inset-0 -z-30" style={{ background: bg }} />}{body}{t && <Frame kind={t} gold={gold} />}</div>
 }
 const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval', green: 'double', sand: 'thin', midnight: 'thin', editorial: 'double', watercolor: 'round', crimson: 'arch' }
 
@@ -651,7 +651,7 @@ export function Ornament({ id, accent, className = '' }) {
       <path d="M0 8H62M98 8H160" strokeOpacity=".7" />
       {id === 'minimalist' ? <circle cx="80" cy="8" r="2.6" fill={accent} stroke="none" />
         : leafy ? <g fill={accent} fillOpacity=".85" stroke="none"><path d="M80 12C70 12 64 6 66 1C72 2 78 6 80 12Z" /><path d="M80 12C90 12 96 6 94 1C88 2 82 6 80 12Z" /><path d="M80 12C80 8 80 5 80 2" stroke={accent} /></g>
-          : <g><path d="M80 12C72 7 66 5 74 3C78 2 80 5 80 7C80 5 82 2 86 3C94 5 88 7 80 12Z" fill={accent} fillOpacity=".9" stroke="none" /><path d="M66 8H72M88 8H94" /></g>}
+          : <g><path d="M80 13.4C80 13.4 72.4 9.2 72.4 5.3C72.4 3.1 74.1 1.7 75.9 1.7C77.7 1.7 79.2 2.8 80 4.4C80.8 2.8 82.3 1.7 84.1 1.7C85.9 1.7 87.6 3.1 87.6 5.3C87.6 9.2 80 13.4 80 13.4Z" fill={accent} fillOpacity=".9" stroke="none" /><path d="M66 8H71M89 8H94" /></g>}
     </svg>
   )
 }

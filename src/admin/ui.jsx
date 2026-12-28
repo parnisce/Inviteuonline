@@ -26,7 +26,7 @@ export function PageHeader({ title, subtitle, actions }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="font-display text-3xl font-semibold text-forest">{title}</h1>{subtitle && <p className="mt-1 text-sm text-forest/70">{subtitle}</p>}</div>
-      <div className="flex flex-wrap gap-2">{actions}</div>
+      <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
   )
 }
