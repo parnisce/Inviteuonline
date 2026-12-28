@@ -5,7 +5,8 @@ import { Badge, Btn, Card, ErrorBox, FormField, Loading, PageHeader, useToast } 
 import InvitationPreview from '@/components/InvitationPreview'
 import { styleFor } from '@/components/InvitationView'
 import { TemplatePreview } from '@/components/landing/TemplateCard'
-import { TEMPLATES } from '@/data/templates'
+import Modal from '@/components/invitation/Modal'
+import { TEMPLATE_LIST, coloursOf, familyOf } from '@/data/templates'
 import { useWedding } from '../WeddingContext'
 import { audioUrl, friendlyDbError, mediaUrl, publicUrl } from '../lib'
 
@@ -29,7 +30,8 @@ export default function Invitations() {
     if (data && !draft) { const sc = data.site.content ?? {}; const seeded = Array.isArray(sc.events) && sc.events.length ? sc.events : (w.venue || sc.map_url) ? [{ title: 'Ceremony', venue: w.venue ?? '', address: '', time: '', date: '', map_url: sc.map_url ?? '' }] : []; setDraft({ template: data.site.template, theme: data.site.theme ?? {}, content: { headline: '', tagline: '', story: '', map_url: '', dress_code: '', gift_info: '', hero_image: '', hero_overlay: 38, animations: true, monogram_image: '', monogram_text: '', music_url: '', music_title: '', livestream_url: '', livestream_note: '', cover_style: '', schedule_style: '', ...data.site.content, scheduleText: lines(data.site.content?.schedule), entourageText: lines(data.site.content?.entourage), events: seeded, palette: Array.isArray(sc.palette) ? sc.palette : [], faq: Array.isArray(sc.faq) ? sc.faq.filter((x) => x && typeof x === 'object').map((x) => ({ q: String(x.q ?? ''), a: String(x.a ?? '') })) : [] } }) }
   }, [data, draft, w.venue])
   const [tf, setTf] = useState('All')
-  const templates = useMemo(() => (data?.tpl?.length ? data.tpl.map((t) => ({ id: t.slug, name: t.name, premium: t.is_premium, t: styleFor(t.slug) })) : TEMPLATES.map((t) => ({ id: t.id, name: t.name, premium: false, t }))), [data])
+  const [picking, setPicking] = useState(false)
+  const templates = useMemo(() => (data?.tpl?.length ? data.tpl.map((t) => ({ id: t.slug, name: t.name, premium: t.is_premium, t: styleFor(t.slug) })) : TEMPLATE_LIST.map((t) => ({ id: t.id, name: t.name, premium: false, t }))), [data])
   if (loading || !draft) return error ? <ErrorBox error={error} onRetry={reload} /> : <Loading />
   const set = (k) => (v) => setDraft((d) => ({ ...d, content: { ...d.content, [k]: v } }))
   const theme = (k) => (v) => setDraft((d) => ({ ...d, theme: { ...d.theme, [k]: v } }))
@@ -105,11 +107,35 @@ export default function Invitations() {
       <div className={`grid gap-6 ${device === 'mobile' ? 'xl:grid-cols-[minmax(0,26rem)_1fr]' : ''}`}>
         <div className={device === 'mobile' ? 'space-y-4' : 'grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3'}>
           <Card title="Template">
-            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter templates by style">{['All', ...new Set(templates.map((t) => t.t.style).filter(Boolean))].map((st) => <button key={st} type="button" aria-pressed={tf === st} onClick={() => setTf(st)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${tf === st ? 'border-forest bg-forest text-warm' : 'border-line text-forest hover:border-forest'}`}>{st}</button>)}</div>
-            <div className="grid grid-cols-2 gap-3">{templates.filter((t) => tf === 'All' || t.t.style === tf || draft.template === t.id).map((t) => { const locked = t.premium && !can('premium_templates'); return (
-            <button key={t.id} type="button" disabled={locked || ro} aria-pressed={draft.template === t.id} onClick={() => setDraft((d) => ({ ...d, template: t.id }))} className={`rounded-xl border-2 p-1.5 text-left text-sm font-semibold transition disabled:opacity-50 ${draft.template === t.id ? 'border-forest bg-sage/60' : 'border-transparent hover:border-line'}`}>
-              <div className="pointer-events-none"><TemplatePreview t={t.t} /></div>
-              <span className="mt-1.5 block px-1">{t.name}{locked && <span className="block text-[0.65rem] font-normal text-forest/60">Premium plan</span>}</span></button>) })}</div></Card>
+            {(() => {
+              const cur = styleFor(draft.template), name = templates.find((t) => t.id === draft.template)?.name ?? cur.name, cols = coloursOf(draft.template)
+              const custom = Object.keys(draft.theme ?? {}).length > 0
+              return (<>
+                <div className="flex items-center gap-4">
+                  <div className="pointer-events-none w-24 shrink-0"><TemplatePreview t={cur} theme={draft.theme} /></div>
+                  <div className="min-w-0">
+                    <p className="font-display text-xl font-semibold text-forest">{name}</p>
+                    <p className="mt-0.5 text-xs text-forest/65">{cur.blurb}</p>
+                    <Btn variant="ghost" className="mt-3" disabled={ro} onClick={() => setPicking(true)}>Change template</Btn>
+                  </div>
+                </div>
+                {cols.length > 1 && (
+                  <div className="mt-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-forest/60">Colour</p>
+                    <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Colour options for this design">
+                      {cols.map((c) => { const on = draft.template === c.id && !custom; return (
+                        <button key={c.id} type="button" disabled={ro} title={c.colour} aria-label={`${c.colour} colour`} aria-pressed={on} onClick={() => setDraft((d) => ({ ...d, template: c.id, theme: {} }))} className={`relative h-9 w-9 overflow-hidden rounded-full border-2 transition ${on ? 'border-forest ring-2 ring-gold/60' : 'border-line hover:border-forest/50'} disabled:opacity-50`} style={{ background: `linear-gradient(135deg, ${c.bg} 50%, ${c.accent} 50%)` }} />) })}
+                    </div>
+                  </div>)}
+              </>)
+            })()}
+            <Modal open={picking} onClose={() => setPicking(false)} size="xl" kicker="Design" title="Choose your template" accent="#C5A15B">
+              <div className="mt-4 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Filter templates by style">{['All', ...new Set(templates.map((t) => t.t.style).filter(Boolean))].map((st) => <button key={st} type="button" aria-pressed={tf === st} onClick={() => setTf(st)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${tf === st ? 'border-forest bg-forest text-warm' : 'border-line text-forest hover:border-forest'}`}>{st}</button>)}</div>
+              <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{templates.filter((t) => tf === 'All' || t.t.style === tf).map((t) => { const locked = t.premium && !can('premium_templates'); const sel = familyOf(draft.template) === familyOf(t.id); return (
+                <button key={t.id} type="button" disabled={locked || ro} aria-pressed={sel} onClick={() => { setDraft((d) => ({ ...d, template: familyOf(d.template) === familyOf(t.id) ? d.template : t.id, theme: familyOf(d.template) === familyOf(t.id) ? d.theme : {} })); setPicking(false) }} className={`rounded-xl border-2 p-1.5 text-left text-sm font-semibold transition disabled:opacity-50 ${sel ? 'border-forest bg-sage/60' : 'border-transparent hover:border-line'}`}>
+                  <div className="pointer-events-none"><TemplatePreview t={t.t} /></div>
+                  <span className="mt-1.5 block px-1">{t.name}{sel && <span className="ml-1 text-[0.65rem] font-normal text-forest/60">· current</span>}{locked && <span className="block text-[0.65rem] font-normal text-forest/60">Premium plan</span>}</span></button>) })}</div>
+            </Modal></Card>
           <Card title="Hero photo & motion"><div className="space-y-3">
             <p className="text-xs text-forest/70">{styleFor(draft.template).polaroid ? 'Your photo appears as a taped polaroid under your names. Portrait photos work best (JPG, PNG or WebP, up to 8 MB).' : 'Your photo becomes the full-width background of the top of your invitation. Landscape photos work best (JPG, PNG or WebP, up to 8 MB).'}</p>
             {draft.content.hero_image ? <div className="relative overflow-hidden rounded-lg border border-line"><img src={mediaUrl(draft.content.hero_image)} alt="Your hero photo" className="aspect-[16/9] w-full object-cover" /><div className="absolute inset-0" style={{ background: `rgba(11,38,31,${(draft.content.hero_overlay ?? 38) / 100})` }} /></div> : <div className="flex aspect-[16/9] items-center justify-center rounded-lg border border-dashed border-line bg-ivory text-xs text-forest/60">Using the {styleFor(draft.template).name} artwork — upload a photo to replace it</div>}
