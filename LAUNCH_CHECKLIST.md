@@ -107,3 +107,16 @@ so they are protected by the per-address rate limits in the database instead.
    wedding blogs. These matter more for ranking and for being cited by AI than any tag.
 
 Nobody can promise a ranking or an AI citation. This makes the site fully readable and eligible; results depend on content, links and time.
+
+## 9. Files for AI tools (added after section 8)
+
+| Address | What it is |
+|---|---|
+| `/llms.txt` | Short plain-text summary: what EverAfter is, key facts, pages, plans, FAQ, templates. |
+| `/llms-full.txt` | Everything in one file: About, features, how it works, **current plans and prices**, FAQ, all templates, the full Terms and the full Privacy Policy. |
+| `/about` | A real About page (also in the sitemap and structured data). |
+| `/terms`, `/privacy` | The Terms and Conditions and Privacy Policy pages (full documents, linked in the footer and the sign-up form). |
+
+Plans and prices in `llms-full.txt` are read from your plans table **when the site is built**. After you change a price or plan in the admin, trigger a
+new deploy (Cloudflare → Deployments → Retry, or push any commit) so the AI files update. The pricing page and its structured data are always live.
+Set `VITE_CONTACT_EMAIL` and `VITE_COMPANY_NAME` before deploying so the AI files, About, Terms and Privacy carry your real contact details.

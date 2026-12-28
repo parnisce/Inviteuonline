@@ -30,7 +30,7 @@ export default function Footer() {
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-widest text-gold">Company</h3>
           <ul className="mt-4 space-y-2 text-sm">
-            <li><a href="/#about" className="hover:text-gold">About EverAfter</a></li>
+            <li><Link to="/about" className="hover:text-gold">About EverAfter</Link></li>
             {SITE.contactEmail && <li><a href={`mailto:${SITE.contactEmail}`} className="hover:text-gold">Contact</a></li>}
           </ul>
         </div>
