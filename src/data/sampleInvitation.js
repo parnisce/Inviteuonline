@@ -26,7 +26,7 @@ export function sampleInvitation(t, { cover } = {}) {
     content: {
       tagline: 'Together with their families',
       monogram_text: 'O&J',
-      hero_image: t.polaroid ? photo(t.accent, t.gold) : '',
+      hero_image: t.polaroid || t.arch ? photo(t.accent, t.gold) : '',
       story: 'We met on a rainy Tuesday, sharing one umbrella and a very long walk to the same coffee shop. Five years and a lot of coffee later, James asked the question in that same street.\n\nWe would love to have you beside us as we say yes for good.',
       events: [
         { title: 'Ceremony', venue: 'Manila Cathedral', address: 'Cabildo St, Intramuros, Manila', time: '16:00', date: '', map_url: '', attire: 'Formal · garden tones', note: 'Please arrive 30 minutes early.' },
