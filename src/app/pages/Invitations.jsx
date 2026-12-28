@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { prepareImage } from '@/lib/image'
 import useAsync, { unwrap } from '@/admin/useAsync'
 import { Badge, Btn, Card, ErrorBox, FormField, Loading, PageHeader, useToast } from '@/admin/ui'
 import InvitationPreview from '@/components/InvitationPreview'
@@ -57,19 +58,25 @@ export default function Invitations() {
   /** Upload one file for a content field; an unsaved earlier upload for the same field is deleted. */
   const setAsset = async (k, file, { folder, types, maxMb, label }) => {
     if (!file) return
-    if (!types.test(file.type) || file.size > maxMb * 1048576) { toast(`${label}: use ${folder === 'music' ? 'an MP3, M4A, AAC, OGG or WAV file' : 'a JPG, PNG or WebP image'} under ${maxMb} MB.`, 'error'); return }
+    const isMusic = folder === 'music'
+    if (file.size > (isMusic ? maxMb : 25) * 1048576) { toast(`${label}: that file is too large (limit ${isMusic ? maxMb : 25} MB).`, 'error'); return }
+    if (isMusic && !types.test(file.type)) { toast(`${label}: use an MP3, M4A, AAC, OGG or WAV file under ${maxMb} MB.`, 'error'); return }
     setUploading(k)
-    const path = `${w.id}/${folder}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, '_')}`
-    const { error: up } = await supabase.storage.from(ASSETS[k]).upload(path, file, { contentType: file.type })
+    let body = file, type = file.type, name = file.name
+    if (!isMusic) {
+      try { ({ blob: body, type, name } = await prepareImage(file, { maxEdge: k === 'monogram_image' ? 800 : 2400, keepAlpha: k === 'monogram_image' })) } catch (err) { setUploading(''); toast(`${label}: ${err.message}`, 'error'); return }
+    }
+    const path = `${w.id}/${folder}/${crypto.randomUUID()}-${name.replace(/[^\w.-]+/g, '_')}`
+    const { error: up } = await supabase.storage.from(ASSETS[k]).upload(path, body, { contentType: type })
     setUploading('')
-    if (up) { toast(friendlyDbError(up), 'error'); return }
+    if (up) { toast(`${label}: ${friendlyDbError(up)}`, 'error'); return }
     const prev = draft.content[k]
     if (prev && prev !== saved(k)) dropFile(k, prev)
     set(k)(path); toast(`${label} added — press Update invitation to keep it.`)
   }
   const clearAsset = (k) => { const prev = draft.content[k]; if (prev && prev !== saved(k)) dropFile(k, prev); set(k)('') }
   const afterSave = () => { Object.keys(ASSETS).forEach((k) => { if (saved(k) && saved(k) !== draft.content[k]) dropFile(k, saved(k)) }) }
-  const IMG = /^image\/(jpeg|png|webp)$/
+  const IMG = /^image\//
   const AUDIO = /^audio\/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm)$/
   const setHero = (f) => setAsset('hero_image', f, { folder: 'hero', types: IMG, maxMb: 8, label: 'Hero photo' })
   const clearHero = () => clearAsset('hero_image')
@@ -86,10 +93,12 @@ export default function Invitations() {
   }
   const addPhotos = async (files) => {
     for (const file of Array.from(files).slice(0, 12)) {
-      if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 5 * 1048576) { toast(`${file.name}: use JPG/PNG/WebP/GIF under 5 MB.`, 'error'); continue }
-      const path = `${w.id}/gallery/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]+/g, '_')}`
-      const { error: up } = await supabase.storage.from('wedding-media').upload(path, file, { contentType: file.type })
-      if (up) { toast(friendlyDbError(up), 'error'); continue }
+      if (file.size > 25 * 1048576) { toast(`${file.name}: that file is too large (limit 25 MB).`, 'error'); continue }
+      let img
+      try { img = await prepareImage(file) } catch (err) { toast(`${file.name}: ${err.message}`, 'error'); continue }
+      const path = `${w.id}/gallery/${crypto.randomUUID()}-${img.name.replace(/[^\w.-]+/g, '_')}`
+      const { error: up } = await supabase.storage.from('wedding-media').upload(path, img.blob, { contentType: img.type })
+      if (up) { toast(`${file.name}: ${friendlyDbError(up)}`, 'error'); continue }
       const { error: ins } = await supabase.from('wedding_media').insert({ wedding_id: w.id, path, kind: 'gallery' })
       if (ins) toast(friendlyDbError(ins), 'error')
     }
@@ -140,7 +149,7 @@ export default function Invitations() {
             <p className="text-xs text-forest/70">{styleFor(draft.template).polaroid ? 'Your photo appears as a taped polaroid under your names. Portrait photos work best (JPG, PNG or WebP, up to 8 MB).' : styleFor(draft.template).arch ? 'Your photo appears in an arched window with a gold border under your names. Portrait photos work best (JPG, PNG or WebP, up to 8 MB).' : 'Your photo becomes the full-width background of the top of your invitation. Landscape photos work best (JPG, PNG or WebP, up to 8 MB).'}</p>
             {draft.content.hero_image ? <div className="relative overflow-hidden rounded-lg border border-line"><img src={mediaUrl(draft.content.hero_image)} alt="Your hero photo" className="aspect-[16/9] w-full object-cover" /><div className="absolute inset-0" style={{ background: `rgba(11,38,31,${(draft.content.hero_overlay ?? 38) / 100})` }} /></div> : <div className="flex aspect-[16/9] items-center justify-center rounded-lg border border-dashed border-line bg-ivory text-xs text-forest/60">Using the {styleFor(draft.template).name} artwork — upload a photo to replace it</div>}
             {!can('invitation') ? <p className="text-sm text-forest/65">Photo uploads come with the Pro plan.</p> : <div className="flex flex-wrap items-center gap-2">
-              <label className={`inline-flex cursor-pointer items-center rounded-md bg-forest px-3 py-2 text-sm font-semibold text-warm hover:bg-deep ${ro || heroBusy ? 'pointer-events-none opacity-60' : ''}`}>{heroBusy ? 'Uploading…' : draft.content.hero_image ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={ro || heroBusy} aria-label="Upload hero photo" onChange={(e) => { setHero(e.target.files?.[0]); e.target.value = '' }} /></label>
+              <label className={`inline-flex cursor-pointer items-center rounded-md bg-forest px-3 py-2 text-sm font-semibold text-warm hover:bg-deep ${ro || heroBusy ? 'pointer-events-none opacity-60' : ''}`}>{heroBusy ? 'Uploading…' : draft.content.hero_image ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" disabled={ro || heroBusy} aria-label="Upload hero photo" onChange={(e) => { setHero(e.target.files?.[0]); e.target.value = '' }} /></label>
               {draft.content.hero_image && <Btn variant="ghost" className="!py-2 text-xs" disabled={ro} onClick={clearHero}>Remove photo</Btn>}</div>}
             {draft.content.hero_image && !styleFor(draft.template).polaroid && !styleFor(draft.template).arch && <label className="block text-xs font-medium text-forest">Photo darkness: {draft.content.hero_overlay ?? 38}%<input type="range" min="0" max="80" step="2" value={draft.content.hero_overlay ?? 38} onChange={(e) => set('hero_overlay')(Number(e.target.value))} className="mt-1 w-full accent-forest" /></label>}
             <label className="flex items-center gap-2 text-sm font-medium text-forest"><input type="checkbox" checked={draft.content.animations !== false} onChange={(e) => set('animations')(e.target.checked)} className="h-4 w-4 accent-forest" />Animate my invitation (entrance, scroll and photo motion)</label>
@@ -150,7 +159,7 @@ export default function Invitations() {
           <Card title="Monogram logo"><div className="space-y-3">
             <p className="text-xs text-forest/70">Shown at the very top of your invitation. Upload your own logo (a PNG with a transparent background looks best), or type your initials.</p>
             {draft.content.monogram_image ? <div className="flex items-center gap-3 rounded-lg border border-line bg-ivory p-3"><img src={mediaUrl(draft.content.monogram_image)} alt="Your monogram" className="h-20 w-auto max-w-[10rem] object-contain" /><Btn variant="ghost" className="!py-1.5 text-xs" disabled={ro} onClick={() => clearAsset('monogram_image')}>Remove</Btn></div> : null}
-            {!can('invitation') ? <p className="text-sm text-forest/65">Logo uploads come with the Pro plan.</p> : <label className={`inline-flex cursor-pointer items-center rounded-md bg-forest px-3 py-2 text-sm font-semibold text-warm hover:bg-deep ${ro || uploading === 'monogram_image' ? 'pointer-events-none opacity-60' : ''}`}>{uploading === 'monogram_image' ? 'Uploading…' : draft.content.monogram_image ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={ro || uploading === 'monogram_image'} aria-label="Upload monogram logo" onChange={(e) => { setAsset('monogram_image', e.target.files?.[0], { folder: 'monogram', types: IMG, maxMb: 2, label: 'Monogram logo' }); e.target.value = '' }} /></label>}
+            {!can('invitation') ? <p className="text-sm text-forest/65">Logo uploads come with the Pro plan.</p> : <label className={`inline-flex cursor-pointer items-center rounded-md bg-forest px-3 py-2 text-sm font-semibold text-warm hover:bg-deep ${ro || uploading === 'monogram_image' ? 'pointer-events-none opacity-60' : ''}`}>{uploading === 'monogram_image' ? 'Uploading…' : draft.content.monogram_image ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/*" className="sr-only" disabled={ro || uploading === 'monogram_image'} aria-label="Upload monogram logo" onChange={(e) => { setAsset('monogram_image', e.target.files?.[0], { folder: 'monogram', types: IMG, maxMb: 2, label: 'Monogram logo' }); e.target.value = '' }} /></label>}
             <FormField f={{ name: 'monotext', label: 'Or type your initials (up to 5 letters)', help: 'e.g. C & A. Used when no logo is uploaded.' }} value={draft.content.monogram_text} onChange={(v) => set('monogram_text')(String(v).slice(0, 5))} /></div></Card>
           <Card title="Background music"><div className="space-y-3">
             <p className="text-xs text-forest/70">Play your song while guests view the invitation. Browsers only allow sound after a tap, so a music button appears (and music starts when guests tap <b>Open</b> if you use the opening cover). Only upload music you have the right to use.</p>
@@ -204,7 +213,7 @@ export default function Invitations() {
             <div className="mt-3"><FormField f={{ name: 'font', label: 'Typeface', type: 'select', allowEmpty: true, options: [{ value: 'serif', label: 'Elegant serif' }, { value: 'script', label: 'Romantic italic' }, { value: 'calligraphy', label: 'Calligraphy script' }, { value: 'sans', label: 'Modern sans' }] }} value={draft.theme.font ?? ''} onChange={(v) => theme('font')(v || undefined)} /></div>
             <Btn variant="ghost" className="mt-3 !py-1 text-xs" onClick={() => setDraft((d) => ({ ...d, theme: {} }))}>Reset to template colors</Btn></Card>
           <Card title="Gallery">{!can('invitation') ? <p className="text-sm text-forest/65">Gallery uploads come with the Pro plan.</p> : <>
-            <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" disabled={ro} aria-label="Upload gallery photos" onChange={(e) => addPhotos(e.target.files)} className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-sage file:px-3 file:py-2 file:font-semibold" />
+            <input type="file" multiple accept="image/*" disabled={ro} aria-label="Upload gallery photos" onChange={(e) => addPhotos(e.target.files)} className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-sage file:px-3 file:py-2 file:font-semibold" />
             <ul className="mt-3 grid grid-cols-3 gap-2">{data.media.map((m) => <li key={m.id} className="group relative"><img src={mediaUrl(m.path)} alt="" className="aspect-square w-full rounded-md object-cover" /><button type="button" onClick={() => removePhoto(m)} aria-label="Remove photo" className="absolute right-1 top-1 rounded-full bg-deep/80 px-1.5 text-warm opacity-0 group-hover:opacity-100 focus:opacity-100">×</button></li>)}</ul></>}</Card>
         </div>
         <div className={device === 'mobile' ? 'xl:sticky xl:top-20 xl:self-start' : 'order-first'}>
