@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
-import { format } from 'date-fns'
+import { addDays, addHours, format, getDay, getDaysInMonth, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Backdrop, Drift, DriedSprig, Emblem, MonogramMark, Names, Ornament, Polaroid, initialsOf, onColor } from '@/components/invitation/TemplateArt'
+import EnvelopeCover from '@/components/invitation/EnvelopeCover'
 import { TEMPLATES } from '@/data/templates'
 
 export const FONTS = { serif: 'font-display', script: 'font-display italic', sans: 'font-sans', calligraphy: 'font-script' }
@@ -74,6 +75,8 @@ function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single }
         {ev.venue && <p className="mt-5 font-display text-2xl leading-tight @3xl:text-3xl">{ev.venue}</p>}
         {ev.address && <p className="mt-1 text-sm opacity-75 @3xl:text-base">{ev.address}</p>}
         {time && <p className="mt-3 text-xs font-medium uppercase tracking-[0.25em] opacity-70 @3xl:text-sm">At {time}</p>}
+        {ev.note && <p className="mx-auto mt-3 max-w-sm text-sm italic opacity-80 @3xl:text-base">{String(ev.note)}</p>}
+        {ev.attire && <p className="mt-2 text-xs uppercase tracking-[0.18em] opacity-70 @3xl:text-sm">Attire: {String(ev.attire)}</p>}
         {day && <>
           <div className="mt-4 flex items-center justify-center gap-4 text-xs uppercase tracking-[0.18em] @3xl:text-sm"><span className="opacity-75">{format(day, 'EEEE')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="font-display text-4xl normal-case tracking-normal @3xl:text-5xl">{format(day, 'd')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="opacity-75">{format(day, 'MMMM')}</span></div>
           <p className="mt-1 text-sm opacity-70">{format(day, 'yyyy')}</p></>}
@@ -112,6 +115,73 @@ function Palette({ label, colors }) {
     <div>
       {label && <p className="font-display text-xl @3xl:text-2xl">{label}</p>}
       {colors.length > 0 && <ul className={`flex flex-wrap items-center justify-center gap-3 @3xl:gap-4 ${label ? 'mt-4' : ''}`} aria-label="Dress code colors">{colors.map((h, i) => <li key={`${h}${i}`}><span className="block h-12 w-12 rounded-full shadow-sm @3xl:h-14 @3xl:w-14" style={{ background: h, border: '2px solid rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.12), 0 4px 10px -4px rgba(0,0,0,0.3)' }} role="img" aria-label={`Color ${h}`} title={h} /></li>)}</ul>}
+    </div>
+  )
+}
+
+/** Month calendar with the wedding day circled. */
+function MonthGrid({ day, accent }) {
+  const pad = getDay(startOfMonth(day)), n = getDaysInMonth(day)
+  const cells = [...Array(pad).fill(null), ...Array.from({ length: n }, (_, i) => i + 1)]
+  return (
+    <div className="mx-auto w-full max-w-xs" role="img" aria-label={`Calendar: ${format(day, 'EEEE d MMMM yyyy')}`}>
+      <p className="font-display text-xl @3xl:text-2xl">{format(day, 'MMMM yyyy')}</p>
+      <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-xs @3xl:text-sm">
+        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i} className="pb-1 font-semibold opacity-60">{d}</span>)}
+        {cells.map((d, i) => d === day.getDate()
+          ? <span key={i} className="mx-auto grid h-7 w-7 place-items-center rounded-full font-semibold @3xl:h-9 @3xl:w-9" style={{ background: accent, color: onColor(accent) }}>{d}</span>
+          : <span key={i} className="py-1 tabular-nums opacity-75">{d ?? ''}</span>)}
+      </div>
+    </div>
+  )
+}
+
+const icsEsc = (v) => String(v ?? '').replace(/\\/g, '\\\\').replace(/[;,]/g, (m) => `\\${m}`).replace(/\r?\n/g, '\\n')
+/** Builds a one-event calendar file (all-day, or a 3-hour block when a start time is known). */
+function buildIcs({ title, day, time, place, slug }) {
+  const ymd = format(day, 'yyyyMMdd')
+  let when
+  if (/^\d{2}:\d{2}$/.test(String(time ?? ''))) {
+    const start = new Date(`${format(day, 'yyyy-MM-dd')}T${time}:00`)
+    const f = (d) => format(d, "yyyyMMdd'T'HHmmss")
+    when = [`DTSTART:${f(start)}`, `DTEND:${f(addHours(start, 3))}`]
+  } else when = [`DTSTART;VALUE=DATE:${ymd}`, `DTEND;VALUE=DATE:${format(addDays(day, 1), 'yyyyMMdd')}`]
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EverAfter//Wedding//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${ymd}-${icsEsc(slug || 'wedding')}@everafter`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`, ...when, `SUMMARY:${icsEsc(title)}`, place ? `LOCATION:${icsEsc(place)}` : null, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n')
+}
+function downloadIcs(ics) {
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }))
+  const a = document.createElement('a'); a.href = url; a.download = 'wedding.ics'; document.body.append(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
+
+/** "The Day": the month calendar, the date in words and an Add to calendar button. */
+function DayCard({ day, time, rawTime, place, couple, slug, accent, ...sec }) {
+  return (
+    <Section title="The Day" full accent={accent} {...sec}>
+      <div className="grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-14">
+        <MonthGrid day={day} accent={accent} />
+        <div>
+          <p className="font-display text-3xl @3xl:text-5xl">{format(day, 'EEEE')}</p>
+          <p className="mt-1 text-lg @3xl:text-2xl">{format(day, 'd MMMM yyyy')}</p>
+          {time && <p className="mt-3 text-xs font-medium uppercase tracking-[0.25em] opacity-70 @3xl:text-sm">From {time}</p>}
+          {place && <p className="mt-2 text-sm opacity-80 @3xl:text-base">{place}</p>}
+          <button type="button" onClick={() => downloadIcs(buildIcs({ title: `${couple} - Wedding`, day, time: rawTime, place, slug }))} className="mt-5 inline-block rounded-full border px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] transition hover:opacity-80 @3xl:text-sm" style={{ borderColor: accent, color: accent }}>Add to calendar</button>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+/** Question-and-answer accordion. */
+function Faq({ items, accent }) {
+  return (
+    <div className="mx-auto max-w-2xl text-left">
+      {items.map((it, i) => (
+        <details key={i} className="group border-b py-3.5" style={hairline}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg @3xl:text-xl [&::-webkit-details-marker]:hidden">{it.q}<span aria-hidden="true" className="text-2xl leading-none transition-transform duration-300 group-open:rotate-45" style={{ color: accent }}>+</span></summary>
+          {it.a && <p className="mt-2 whitespace-pre-line text-sm opacity-80 @3xl:text-base">{it.a}</p>}
+        </details>
+      ))}
     </div>
   )
 }
@@ -241,9 +311,9 @@ function Cover({ base, art, bg, ink, accent, gold, nameKind, data, date, monoSrc
  * content.music_url   – storage path (wedding-audio bucket) of the background song; music_title is its label
  * content.cover       – show an "Open" gate first (also starts the music); content.countdown – false hides the countdown
  */
-export default function InvitationView({ data, mediaUrl, audioUrl, preview = false }) {
+export default function InvitationView({ data, mediaUrl, audioUrl, preview = false, demo = false }) {
   const base = styleFor(data.template)
-  const art = base.id
+  const art = base.art ?? base.id
   const theme = data.theme ?? {}
   const bg = theme.bg || base.bg, ink = theme.ink || base.ink, accent = theme.accent || base.accent, gold = theme.accent || base.gold || base.accent
   const nameKind = NAME_KIND[theme.font] ?? base.names ?? 'serif'
@@ -258,8 +328,10 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const monoSrc = c.monogram_image && mediaUrl ? mediaUrl(c.monogram_image) : null
   const monoText = String(c.monogram_text ?? '').trim().slice(0, 5)
   const musicSrc = c.music_url && audioUrl ? audioUrl(c.music_url) : null
-  const coverOn = c.cover === undefined ? base.cover === true : !!c.cover
+  const coverOn = c.cover === undefined ? !!base.cover : !!c.cover
+  const coverStyle = c.cover_style === 'envelope' || c.cover_style === 'card' ? c.cover_style : base.cover === 'envelope' ? 'envelope' : 'card'
   const [opened, setOpened] = useState(false)
+  const [reopened, setReopened] = useState(false)
   const music = useMusic(musicSrc, !preview && !coverOn)
   const overlay = Math.min(80, Math.max(0, Number(c.hero_overlay ?? 38))) / 100
   const banner = base.banner === true
@@ -268,14 +340,20 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   // Older invitations only had a venue name and a map link: show them as one venue card.
   const events = rawEvents.length ? rawEvents : (data.venue || c.map_url) ? [{ title: 'Location', venue: data.venue, map_url: c.map_url }] : []
   const sec = { accent, id: art, anim, banner }
+  const day = parseDay(data.wedding_date)
+  const faq = (Array.isArray(c.faq) ? c.faq : []).filter((x) => x && typeof x === 'object' && String(x.q ?? '').trim()).map((x) => ({ q: String(x.q).trim(), a: String(x.a ?? '').trim() })).slice(0, 8)
+  const live = safeUrl(c.livestream_url)
+  const deadline = data.rsvp_deadline ? new Date(data.rsvp_deadline) : null
+  const firstEv = events[0]
   const heroInk = heroImg ? '#FFFEFA' : ink, heroAccent = heroImg ? '#E9D5A6' : gold
   const btnBg = heroImg ? '#FFFEFA' : base.btn === 'outline' ? 'transparent' : accent
   const btnFg = heroImg ? '#0B261F' : base.btn === 'outline' ? ink : onColor(accent)
   const btnCls = 'inline-block rounded-full px-8 py-2.5 text-sm font-semibold uppercase tracking-[0.22em] @3xl:px-12 @3xl:py-3.5 @3xl:text-base'
   const btnStyle = { background: btnBg, color: btnFg, border: base.btn === 'outline' && !heroImg ? `1.5px solid ${ink}` : '1.5px solid transparent', boxShadow: base.btn === 'outline' || heroImg ? undefined : '0 6px 18px -8px rgba(0,0,0,.35)' }
-  const cta = (to, label) => (preview ? <span className={btnCls} style={btnStyle}>{label}</span> : <Link to={to} className={`${btnCls} transition hover:scale-105`} style={btnStyle}>{label}</Link>)
-  const topAligned = base.id === 'modern' && !heroImg
-  const open = () => { setOpened(true); music.start() }
+  const cta = (to, label) => (preview || demo ? <span className={btnCls} style={btnStyle}>{label}</span> : <Link to={to} className={`${btnCls} transition hover:scale-105`} style={btnStyle}>{label}</Link>)
+  const topAligned = art === 'modern' && !heroImg
+  const open = () => { setOpened(true); setReopened(false); music.start() }
+  if (coverOn && !opened && coverStyle === 'envelope') return <EnvelopeCover art={art} bg={bg} ink={ink} accent={accent} gold={gold} nameKind={nameKind} couple={data.couple_name} monoText={monoText} preview={preview} reopened={reopened} onOpen={open} />
   if (coverOn && !opened) return <Cover base={base} art={art} bg={bg} ink={ink} accent={accent} gold={gold} nameKind={nameKind} data={data} date={date} monoSrc={monoSrc} monoText={monoText} preview={preview} onOpen={open} />
   const showCountdown = c.countdown !== false && !!data.wedding_date
   return (
@@ -287,9 +365,9 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             <div className="absolute inset-0 -z-10" style={{ background: `linear-gradient(180deg, rgba(11,38,31,${overlay * 0.75}) 0%, rgba(11,38,31,${overlay}) 55%, rgba(11,38,31,${Math.min(0.9, overlay + 0.2)}) 100%)` }} />
             <div className="pointer-events-none absolute inset-3 -z-10 border @3xl:inset-6" style={{ borderColor: 'rgba(255,254,250,0.4)' }} />
           </>) : <><Backdrop id={art} bg={bg} accent={accent} gold={gold} /><Drift id={art} accent={accent} /></>}
-          <div className={`mx-auto flex w-full max-w-[1440px] flex-col items-center px-8 text-center @3xl:px-12 @5xl:px-16 ${topAligned ? 'min-h-[42rem] justify-start pb-24 pt-16 @3xl:min-h-[50rem] @3xl:pt-20 @5xl:min-h-[54rem]' : 'min-h-[36rem] justify-center py-20 @3xl:min-h-[40rem] @5xl:min-h-[46rem]'}`}>
+          <div className={`mx-auto flex w-full max-w-[1440px] flex-col items-center px-8 text-center @3xl:px-12 @5xl:px-16 ${topAligned ? 'min-h-[42rem] justify-start pb-24 pt-16 @3xl:min-h-[50rem] @3xl:pt-20 @5xl:min-h-[54rem]' : 'min-h-[36rem] justify-center py-20 @3xl:min-h-[40rem] @5xl:min-h-[46rem]'} ${art === 'boho' && !heroImg ? '!pb-56 @3xl:!pb-[24rem]' : ''}`}>
             {(monoSrc || monoText || (!heroImg && base.emblem)) && <div className={`${anim ? 'ea-rise' : ''} mb-3 @3xl:mb-5`} style={{ '--d': '0s' }}>{monoSrc || monoText ? <MonogramMark src={monoSrc} text={monoText} gold={heroAccent} ink={heroInk} className="h-16 text-sm @3xl:h-24 @3xl:text-lg" /> : <Emblem kind={base.emblem} gold={gold} ink={ink} initials={initialsOf(data.couple_name)} className="h-14 w-auto @3xl:h-20" />}</div>}
-            <p className={`${anim ? 'ea-rise' : ''} text-[0.7rem] font-medium uppercase tracking-[0.38em] @3xl:text-sm`} style={{ color: heroImg ? heroAccent : ink, '--d': '0.1s' }}>{c.tagline || 'The wedding of'}</p>
+            <p className={`${anim ? 'ea-rise' : ''} text-[0.7rem] font-medium uppercase tracking-[0.38em] @3xl:text-sm ${art === 'brown' ? 'max-w-[56%] leading-relaxed' : ''}`} style={{ color: heroImg ? heroAccent : ink, '--d': '0.1s' }}>{c.tagline || 'The wedding of'}</p>
             <Names couple={c.headline || data.couple_name} kind={nameKind} gold={heroImg ? '#E9D5A6' : gold} className={`${anim ? 'ea-rise' : ''} mt-4 @3xl:mt-6 ${NAME_SIZE[nameKind]}`} style={{ '--d': '0.3s', color: heroInk, textShadow: heroImg ? '0 2px 24px rgba(0,0,0,0.35)' : undefined }} />
             <div className={`${anim ? 'ea-rise' : ''} my-5 @3xl:my-8`} style={{ '--d': '0.55s' }}><Ornament id={art} accent={heroImg ? '#E9D5A6' : gold} className="!w-44 @3xl:!w-56" /></div>
             {date && <p className={`${anim ? 'ea-rise' : ''} text-sm font-medium uppercase tracking-[0.28em] @3xl:text-xl`} style={{ '--d': '0.7s' }}>{date}</p>}
@@ -302,6 +380,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
         <div className="mx-auto w-full max-w-[1440px] px-6 pb-6 pt-6 @3xl:px-12 @5xl:px-16">
           <div className="@3xl:flex @3xl:flex-wrap @3xl:justify-center @3xl:gap-6">
             {showCountdown && <Countdown date={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} />}
+            {day && <DayCard day={day} time={fmtTime(firstEv?.time)} rawTime={firstEv?.time} place={firstEv ? mapQuery(firstEv) : data.venue} couple={data.couple_name} slug={data.slug} {...sec} />}
             {c.story && <Section title="Our Story" full {...sec}><p className="whitespace-pre-line">{c.story}</p></Section>}
             {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} ev={ev} fallbackDate={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
             {gallery.length > 0 && mediaUrl && <Gallery photos={gallery} mediaUrl={mediaUrl} accent={accent} gold={gold} id={art} anim={anim} banner={banner} preview={preview} />}
@@ -309,10 +388,13 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {(c.dress_code || palette.length > 0) && <Section title="Dress Code" {...sec}><Palette label={c.dress_code} colors={palette} /></Section>}
             {lines(c.entourage).length > 0 && <Section title="Our Entourage" {...sec} delay={0.12}><ul className="space-y-1">{lines(c.entourage).map((l, i) => <li key={i}>{l}</li>)}</ul></Section>}
             {c.gift_info && <Section title="Gifts" {...sec} delay={0.08}><p className="whitespace-pre-line">{c.gift_info}</p></Section>}
+            {faq.length > 0 && <Section title="Questions & Answers" full {...sec}><Faq items={faq} accent={accent} /></Section>}
+            {live && <Section title="Live Stream" full {...sec}><p>{c.livestream_note ? String(c.livestream_note) : "Can't make it in person? Join us online."}</p><a href={live} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block rounded-full border px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] transition hover:opacity-80 @3xl:text-sm" style={{ borderColor: accent, color: accent }}>Watch live</a></Section>}
+            {data.rsvp_open && <Section title="RSVP" full {...sec}><p className="font-display text-2xl @3xl:text-3xl">Be our guest</p><p className="mt-2">{deadline && !Number.isNaN(deadline.getTime()) ? `Kindly respond by ${format(deadline, 'MMMM d, yyyy')}.` : "We can't wait to celebrate with you."}</p><div className="mt-5">{preview || demo ? <span className={btnCls} style={{ background: accent, color: onColor(accent) }}>RSVP</span> : <Link to={`/w/${data.slug}/rsvp`} className={`${btnCls} transition hover:scale-105`} style={{ background: accent, color: onColor(accent) }}>RSVP</Link>}</div></Section>}
             {(data.guestbook || data.photos) && !preview && <Section title="Memories" full {...sec}><Link to={`/w/${data.slug}/memories`} className="underline" style={{ color: accent }}>{data.guestbook ? 'Sign our guestbook' : 'Share your photos'}</Link></Section>}
           </div>
         </div>
-        <footer className="px-6 pb-10 pt-4 text-center @3xl:pb-14"><Ornament id={art} accent={gold} className="mb-4 opacity-70" /><p className="text-[0.65rem] uppercase tracking-[0.3em] opacity-60 @3xl:text-xs">Made with EverAfter</p></footer>
+        <footer className="px-6 pb-10 pt-4 text-center @3xl:pb-14"><Ornament id={art} accent={gold} className="mb-4 opacity-70" />{coverOn && coverStyle === 'envelope' && <button type="button" onClick={() => { setReopened(true); setOpened(false) }} className="mb-4 text-sm underline underline-offset-4 opacity-80 transition hover:opacity-100" style={{ color: accent }}>Open the envelope again</button>}<p className="text-[0.65rem] uppercase tracking-[0.3em] opacity-60 @3xl:text-xs">Made with EverAfter</p></footer>
         {musicSrc && <MusicButton playing={music.playing} onClick={music.toggle} title={c.music_title} bg={bg} accent={accent} />}
       </article>
     </div>

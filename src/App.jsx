@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import Home from '@/pages/Home'
 import PricingPage from '@/pages/PricingPage'
 import TemplatesPage from '@/pages/TemplatesPage'
+import TemplateDemo from '@/pages/TemplateDemo'
 import LegalPage from '@/pages/LegalPage'
 import Login from '@/pages/Login'
 import Register from '@/pages/Register'
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/templates/preview/:id" element={<TemplateDemo />} />
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route path="/w/:slug" element={<Suspense fallback={null}><PublicInvitation /></Suspense>} />

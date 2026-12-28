@@ -129,3 +129,20 @@ Known gaps
 - No CAPTCHA on auth/public forms yet (database rate limits only); enable Supabase CAPTCHA.
 - Email is plain transactional HTML; no unsubscribe/preferences; RSVP reminders capped at one per guest per 7 days.
 - Admin → Payments is still read-only; invoice PDF is browser print, not a stored file.
+
+## Invitation templates, round 2 (structure modelled on ChungDoi and Posh Invite)
+
+Built (layouts and behaviour only; no third-party artwork, text or assets were copied):
+- **19 templates.** Families have colour variants (Banner: green/burgundy/navy, Minimalism: brown/dark red/dark blue/green, Coastal: blue/teal, Boho: terracotta/sage, Sand: cream/noir) plus Floral, Modern Minimalist, Elegant Modern, Classic Gold, Luxury Dark, Botanical. Variants reuse the family artwork via `art` in `src/data/templates.js`.
+- **New art:** Coastal Vows (waves and sun), Boho Sunset (stacked arches), Sand Minimal (hairline frame and olive sprig).
+- **Envelope opening** (`EnvelopeCover.jsx`): sealed envelope with an initials wax seal, "Tap the seal to open", Skip, and an "Open the envelope again" link in the footer. Choose Envelope or Card per invitation in the builder (`content.cover_style`).
+- **New invitation sections:** The Day (month calendar + Add to calendar `.ics`), per-venue attire and a short note, Q&A accordion (`content.faq`, max 8), live-stream button (`content.livestream_url`/`livestream_note`), RSVP block with the deadline.
+- **Public gallery** (`/templates`): Style, Colour and Season filters, Most loved / New / Hot badges, and a demo page per template at `/templates/preview/:id` with a phone/desktop toggle and an opening-style switch (sample content only).
+- **Builder:** attire and note fields per venue, a Q&A and live-stream card, an opening-style select, and style chips in the template picker.
+- No database migration. All new settings live in `wedding_websites.content` (jsonb).
+
+Not done / notes:
+- Not tested against a real Supabase: saving the new builder fields and the public page with real data.
+- Admin → Templates rows override the built-in list in the builder picker; add rows with these slugs to list them there (green, green-burgundy, green-navy, brown, brown-red, brown-blue, brown-green, coastal, coastal-teal, boho, boho-sage, sand, sand-noir, plus the originals).
+- "Where to stay" (hotel suggestions), a vertical envelope and a guest-wishes feed are not built.
+- Calendar download is client-side only; it is generated from the first venue's time.

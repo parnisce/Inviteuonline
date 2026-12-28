@@ -26,8 +26,9 @@ export default function Invitations() {
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState('')
   useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (data && !draft) { const sc = data.site.content ?? {}; const seeded = Array.isArray(sc.events) && sc.events.length ? sc.events : (w.venue || sc.map_url) ? [{ title: 'Ceremony', venue: w.venue ?? '', address: '', time: '', date: '', map_url: sc.map_url ?? '' }] : []; setDraft({ template: data.site.template, theme: data.site.theme ?? {}, content: { headline: '', tagline: '', story: '', map_url: '', dress_code: '', gift_info: '', hero_image: '', hero_overlay: 38, animations: true, monogram_image: '', monogram_text: '', music_url: '', music_title: '', ...data.site.content, scheduleText: lines(data.site.content?.schedule), entourageText: lines(data.site.content?.entourage), events: seeded, palette: Array.isArray(sc.palette) ? sc.palette : [] } }) }
+    if (data && !draft) { const sc = data.site.content ?? {}; const seeded = Array.isArray(sc.events) && sc.events.length ? sc.events : (w.venue || sc.map_url) ? [{ title: 'Ceremony', venue: w.venue ?? '', address: '', time: '', date: '', map_url: sc.map_url ?? '' }] : []; setDraft({ template: data.site.template, theme: data.site.theme ?? {}, content: { headline: '', tagline: '', story: '', map_url: '', dress_code: '', gift_info: '', hero_image: '', hero_overlay: 38, animations: true, monogram_image: '', monogram_text: '', music_url: '', music_title: '', livestream_url: '', livestream_note: '', cover_style: '', ...data.site.content, scheduleText: lines(data.site.content?.schedule), entourageText: lines(data.site.content?.entourage), events: seeded, palette: Array.isArray(sc.palette) ? sc.palette : [], faq: Array.isArray(sc.faq) ? sc.faq.filter((x) => x && typeof x === 'object').map((x) => ({ q: String(x.q ?? ''), a: String(x.a ?? '') })) : [] } }) }
   }, [data, draft, w.venue])
+  const [tf, setTf] = useState('All')
   const templates = useMemo(() => (data?.tpl?.length ? data.tpl.map((t) => ({ id: t.slug, name: t.name, premium: t.is_premium, t: styleFor(t.slug) })) : TEMPLATES.map((t) => ({ id: t.id, name: t.name, premium: false, t }))), [data])
   if (loading || !draft) return error ? <ErrorBox error={error} onRetry={reload} /> : <Loading />
   const set = (k) => (v) => setDraft((d) => ({ ...d, content: { ...d.content, [k]: v } }))
@@ -35,14 +36,17 @@ export default function Invitations() {
   const HEX = /^#[0-9a-f]{6}$/i
   const trim = (v) => String(v ?? '').trim()
   const content = () => {
-    const { scheduleText, entourageText, events: ev, palette: pal, ...rest } = draft.content
-    const events = (ev ?? []).map((e) => ({ title: trim(e.title), venue: trim(e.venue), address: trim(e.address), time: trim(e.time), date: trim(e.date), map_url: trim(e.map_url) })).filter((e) => e.venue || e.address || e.title).slice(0, 4)
-    return { ...rest, schedule: toArr(scheduleText), entourage: toArr(entourageText), events, palette: (pal ?? []).filter((h) => HEX.test(h)).slice(0, 6) }
+    const { scheduleText, entourageText, events: ev, palette: pal, faq: fq, ...rest } = draft.content
+    const events = (ev ?? []).map((e) => ({ title: trim(e.title), venue: trim(e.venue), address: trim(e.address), time: trim(e.time), date: trim(e.date), map_url: trim(e.map_url), attire: trim(e.attire).slice(0, 120), note: trim(e.note).slice(0, 240) })).filter((e) => e.venue || e.address || e.title).slice(0, 4)
+    const faq = (fq ?? []).map((x) => ({ q: trim(x.q).slice(0, 160), a: trim(x.a).slice(0, 600) })).filter((x) => x.q).slice(0, 8)
+    return { ...rest, cover_style: rest.cover_style === 'envelope' || rest.cover_style === 'card' ? rest.cover_style : '', livestream_url: trim(rest.livestream_url), livestream_note: trim(rest.livestream_note).slice(0, 240), faq, schedule: toArr(scheduleText), entourage: toArr(entourageText), events, palette: (pal ?? []).filter((h) => HEX.test(h)).slice(0, 6) }
   }
   const events = draft.content.events ?? []
   const setEv = (i, k) => (v) => set('events')(events.map((e, j) => (j === i ? { ...e, [k]: v } : e)))
-  const addEv = (title) => events.length < 4 && set('events')([...events, { title, venue: '', address: '', time: '', date: '', map_url: '' }])
+  const addEv = (title) => events.length < 4 && set('events')([...events, { title, venue: '', address: '', time: '', date: '', map_url: '', attire: '', note: '' }])
   const rmEv = (i) => set('events')(events.filter((_, j) => j !== i))
+  const faqs = draft.content.faq ?? []
+  const setFaq = (i, k) => (v) => set('faq')(faqs.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   const palette = draft.content.palette ?? []
   const setColor = (i, v) => set('palette')(palette.map((h, j) => (j === i ? v : h)))
   const ASSETS = { hero_image: 'wedding-media', monogram_image: 'wedding-media', music_url: 'wedding-audio' }
@@ -91,7 +95,7 @@ export default function Invitations() {
   }
   const removePhoto = async (m) => { await supabase.storage.from('wedding-media').remove([m.path]); const { error: e } = await supabase.from('wedding_media').delete().eq('id', m.id); if (e) toast(friendlyDbError(e), 'error'); reload() }
   const pub = data.site.is_published
-  const preview = { couple_name: w.couple_name, wedding_date: w.wedding_date, venue: w.venue, slug: w.slug, template: draft.template, theme: draft.theme, content: { ...content() }, rsvp_open: data.site.rsvp_enabled, gallery: data.media.map((m) => m.path) }
+  const preview = { couple_name: w.couple_name, wedding_date: w.wedding_date, venue: w.venue, slug: w.slug, template: draft.template, theme: draft.theme, content: { ...content() }, rsvp_open: data.site.rsvp_enabled, rsvp_deadline: data.site.rsvp_deadline, gallery: data.media.map((m) => m.path) }
   const ro = !writable
   return (
     <>
@@ -100,7 +104,9 @@ export default function Invitations() {
       {!can('invitation') && writable && <p className="mb-4 rounded-md border border-gold/50 bg-gold/15 px-4 py-3 text-sm text-forest">Publishing digital invitations is part of the Pro and Premium plans. You can design now; publish after upgrading.</p>}
       <div className={`grid gap-6 ${device === 'mobile' ? 'xl:grid-cols-[minmax(0,26rem)_1fr]' : ''}`}>
         <div className={device === 'mobile' ? 'space-y-4' : 'grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3'}>
-          <Card title="Template"><div className="grid grid-cols-2 gap-3">{templates.map((t) => { const locked = t.premium && !can('premium_templates'); return (
+          <Card title="Template">
+            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter templates by style">{['All', ...new Set(templates.map((t) => t.t.style).filter(Boolean))].map((st) => <button key={st} type="button" aria-pressed={tf === st} onClick={() => setTf(st)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${tf === st ? 'border-forest bg-forest text-warm' : 'border-line text-forest hover:border-forest'}`}>{st}</button>)}</div>
+            <div className="grid grid-cols-2 gap-3">{templates.filter((t) => tf === 'All' || t.t.style === tf || draft.template === t.id).map((t) => { const locked = t.premium && !can('premium_templates'); return (
             <button key={t.id} type="button" disabled={locked || ro} aria-pressed={draft.template === t.id} onClick={() => setDraft((d) => ({ ...d, template: t.id }))} className={`rounded-xl border-2 p-1.5 text-left text-sm font-semibold transition disabled:opacity-50 ${draft.template === t.id ? 'border-forest bg-sage/60' : 'border-transparent hover:border-line'}`}>
               <div className="pointer-events-none"><TemplatePreview t={t.t} /></div>
               <span className="mt-1.5 block px-1">{t.name}{locked && <span className="block text-[0.65rem] font-normal text-forest/60">Premium plan</span>}</span></button>) })}</div></Card>
@@ -112,7 +118,8 @@ export default function Invitations() {
               {draft.content.hero_image && <Btn variant="ghost" className="!py-2 text-xs" disabled={ro} onClick={clearHero}>Remove photo</Btn>}</div>}
             {draft.content.hero_image && !styleFor(draft.template).polaroid && <label className="block text-xs font-medium text-forest">Photo darkness: {draft.content.hero_overlay ?? 38}%<input type="range" min="0" max="80" step="2" value={draft.content.hero_overlay ?? 38} onChange={(e) => set('hero_overlay')(Number(e.target.value))} className="mt-1 w-full accent-forest" /></label>}
             <label className="flex items-center gap-2 text-sm font-medium text-forest"><input type="checkbox" checked={draft.content.animations !== false} onChange={(e) => set('animations')(e.target.checked)} className="h-4 w-4 accent-forest" />Animate my invitation (entrance, scroll and photo motion)</label>
-            <label className="flex items-center gap-2 text-sm font-medium text-forest"><input type="checkbox" checked={draft.content.cover ?? (styleFor(draft.template).cover === true)} onChange={(e) => set('cover')(e.target.checked)} className="h-4 w-4 accent-forest" />Opening cover — guests tap “Open” first</label>
+            <label className="flex items-center gap-2 text-sm font-medium text-forest"><input type="checkbox" checked={draft.content.cover ?? !!styleFor(draft.template).cover} onChange={(e) => set('cover')(e.target.checked)} className="h-4 w-4 accent-forest" />Opening cover — guests tap “Open” first</label>
+            {(draft.content.cover ?? !!styleFor(draft.template).cover) && <label className="block text-sm font-medium text-forest">Opening style<select value={draft.content.cover_style || (styleFor(draft.template).cover === 'envelope' ? 'envelope' : 'card')} onChange={(e) => set('cover_style')(e.target.value)} disabled={ro} className="mt-1 w-full rounded-md border border-line bg-warm px-3 py-2 text-sm"><option value="card">Invitation card with an Open button</option><option value="envelope">Sealed envelope — tap the wax seal</option></select></label>}
             <label className="flex items-center gap-2 text-sm font-medium text-forest"><input type="checkbox" checked={draft.content.countdown !== false} onChange={(e) => set('countdown')(e.target.checked)} className="h-4 w-4 accent-forest" />Show a countdown to the wedding day</label></div></Card>
           <Card title="Monogram logo"><div className="space-y-3">
             <p className="text-xs text-forest/70">Shown at the very top of your invitation. Upload your own logo (a PNG with a transparent background looks best), or type your initials.</p>
@@ -139,6 +146,8 @@ export default function Invitations() {
                 <FormField f={{ name: `ev${i}-time`, label: 'Time', type: 'time' }} value={ev.time} onChange={setEv(i, 'time')} />
                 <FormField f={{ name: `ev${i}-date`, label: 'Date', type: 'date', help: 'Blank = wedding date.' }} value={ev.date} onChange={setEv(i, 'date')} />
               </div>
+              <FormField f={{ name: `ev${i}-attire`, label: 'Attire (optional)', help: 'e.g. Beach formal · light linens welcome' }} value={ev.attire} onChange={setEv(i, 'attire')} />
+              <FormField f={{ name: `ev${i}-note`, label: 'Short note (optional)', help: 'e.g. Barefoot vows as the sun goes down.' }} value={ev.note} onChange={setEv(i, 'note')} />
               <FormField f={{ name: `ev${i}-map`, label: 'Map link (optional)', help: 'Paste a Google Maps link to use for “Get directions”.' }} value={ev.map_url} onChange={setEv(i, 'map_url')} />
             </div>)}
             {events.length === 0 && <p className="rounded-lg border border-dashed border-line bg-ivory p-3 text-xs text-forest/60">No venues yet — add one below.</p>}
@@ -155,6 +164,15 @@ export default function Invitations() {
             <FormField f={{ name: 'sched', label: 'Wedding day timeline — one per line', type: 'textarea', rows: 5, help: 'Format: 3:00 PM | Ceremony. Shown as a vertical timeline.' }} value={draft.content.scheduleText} onChange={set('scheduleText')} />
             <FormField f={{ name: 'ent', label: 'Entourage — one per line', type: 'textarea', rows: 4, help: 'e.g. Maid of Honor: Jane Doe' }} value={draft.content.entourageText} onChange={set('entourageText')} />
             <FormField f={{ name: 'gift', label: 'Gift information', type: 'textarea', rows: 3 }} value={draft.content.gift_info} onChange={set('gift_info')} /></div></Card>
+          <Card title="Q&A & live stream"><div className="space-y-4">
+            <p className="text-xs text-forest/70">Answer the questions guests always ask (parking, kids, arrival time). Up to 8, shown as an open-and-close list.</p>
+            {faqs.map((x, i) => <div key={i} className="space-y-2 rounded-lg border border-line bg-ivory p-3">
+              <div className="flex items-center justify-between"><p className="text-sm font-semibold text-forest">Question {i + 1}</p><Btn variant="ghost" className="!py-1 text-xs" disabled={ro} onClick={() => set('faq')(faqs.filter((_, j) => j !== i))}>Remove</Btn></div>
+              <FormField f={{ name: `faq${i}-q`, label: 'Question' }} value={x.q} onChange={setFaq(i, 'q')} />
+              <FormField f={{ name: `faq${i}-a`, label: 'Answer', type: 'textarea', rows: 2 }} value={x.a} onChange={setFaq(i, 'a')} /></div>)}
+            {faqs.length < 8 && !ro && <Btn variant="ghost" className="!py-1.5 text-xs" onClick={() => set('faq')([...faqs, { q: '', a: '' }])}>+ Add a question</Btn>}
+            <FormField f={{ name: 'live', label: 'Live stream link (optional)', help: 'A YouTube, Facebook or Zoom link for guests who cannot attend. Adds a “Watch live” button.' }} value={draft.content.livestream_url} onChange={set('livestream_url')} />
+            <FormField f={{ name: 'livenote', label: 'Live stream note (optional)', help: 'e.g. The ceremony streams live at 3 PM local time.' }} value={draft.content.livestream_note} onChange={set('livestream_note')} /></div></Card>
           <Card title="Colors & typography"><div className="grid grid-cols-3 gap-3 text-xs">{[['bg', 'Background'], ['ink', 'Text'], ['accent', 'Accent']].map(([k, l]) => <label key={k} className="block font-medium text-forest">{l}<input type="color" value={draft.theme[k] || '#ffffff'} onChange={(e) => theme(k)(e.target.value)} className="mt-1 h-10 w-full cursor-pointer rounded border border-line" /></label>)}</div>
             <div className="mt-3"><FormField f={{ name: 'font', label: 'Typeface', type: 'select', allowEmpty: true, options: [{ value: 'serif', label: 'Elegant serif' }, { value: 'script', label: 'Romantic italic' }, { value: 'calligraphy', label: 'Calligraphy script' }, { value: 'sans', label: 'Modern sans' }] }} value={draft.theme.font ?? ''} onChange={(v) => theme('font')(v || undefined)} /></div>
             <Btn variant="ghost" className="mt-3 !py-1 text-xs" onClick={() => setDraft((d) => ({ ...d, theme: {} }))}>Reset to template colors</Btn></Card>
