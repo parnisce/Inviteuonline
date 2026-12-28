@@ -63,7 +63,7 @@ export default function Invitations() {
     if (up) { toast(friendlyDbError(up), 'error'); return }
     const prev = draft.content[k]
     if (prev && prev !== saved(k)) dropFile(k, prev)
-    set(k)(path); toast(`${label} added — press Save to keep it.`)
+    set(k)(path); toast(`${label} added — press Update invitation to keep it.`)
   }
   const clearAsset = (k) => { const prev = draft.content[k]; if (prev && prev !== saved(k)) dropFile(k, prev); set(k)('') }
   const afterSave = () => { Object.keys(ASSETS).forEach((k) => { if (saved(k) && saved(k) !== draft.content[k]) dropFile(k, saved(k)) }) }
@@ -75,7 +75,7 @@ export default function Invitations() {
     const save = async () => {
     setBusy(true)
     const { error: e } = await supabase.from('wedding_websites').update({ template: draft.template, theme: draft.theme, content: content() }).eq('wedding_id', w.id)
-    setBusy(false); if (e) toast(friendlyDbError(e), 'error'); else { toast('Invitation saved.'); afterSave(); reload() }
+    setBusy(false); if (e) toast(friendlyDbError(e), 'error'); else { toast('Invitation updated.'); afterSave(); reload() }
   }
   const publish = async (v) => {
     setBusy(true)
@@ -100,7 +100,7 @@ export default function Invitations() {
   return (
     <>
       <PageHeader title="Digital Invitation" subtitle={<>Design your wedding website. Public link: <a className="underline" href={publicUrl(w.slug)} target="_blank" rel="noopener noreferrer">{publicUrl(w.slug).replace(/^https?:\/\//, '')}</a></>}
-        actions={<><Badge tone={pub ? 'green' : 'gray'}>{pub ? 'Published' : 'Draft'}</Badge><Btn variant="ghost" disabled={busy || ro} onClick={save}>Save draft</Btn>{pub ? <Btn variant="ghost" disabled={busy || ro} onClick={() => publish(false)}>Unpublish</Btn> : <Btn disabled={busy || ro} onClick={() => publish(true)}>Save &amp; publish</Btn>}</>} />
+        actions={<><Badge tone={pub ? 'green' : 'gray'}>{pub ? 'Published' : 'Draft'}</Badge><Btn variant="ghost" disabled={busy || ro} onClick={save}>{busy ? 'Updating…' : 'Update invitation'}</Btn>{pub ? <Btn variant="ghost" disabled={busy || ro} onClick={() => publish(false)}>Unpublish</Btn> : <Btn disabled={busy || ro} onClick={() => publish(true)}>Save &amp; publish</Btn>}</>} />
       {!can('invitation') && writable && <p className="mb-4 rounded-md border border-gold/50 bg-gold/15 px-4 py-3 text-sm text-forest">Publishing digital invitations is part of the Pro and Premium plans. You can design now; publish after upgrading.</p>}
       <div className={`grid gap-6 ${device === 'mobile' ? 'xl:grid-cols-[minmax(0,26rem)_1fr]' : ''}`}>
         <div className={device === 'mobile' ? 'space-y-4' : 'grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3'}>
@@ -187,6 +187,12 @@ export default function Invitations() {
               <div className="flex rounded-full border border-line bg-warm p-1 text-sm font-semibold">{['mobile', 'desktop'].map((d) => <button key={d} type="button" aria-pressed={device === d} onClick={() => setDevice(d)} className={`rounded-full px-4 py-1 capitalize ${device === d ? 'bg-forest text-warm' : 'text-forest'}`}>{d}</button>)}</div>
               <Btn variant="ghost" className="!py-1.5 text-xs" onClick={() => setFull(true)}>Full screen</Btn></div></div>
           <InvitationPreview data={preview} mediaUrl={mediaUrl} audioUrl={audioUrl} device={device} url={publicUrl(w.slug).replace(/^https?:\/\//, '')} />
+        </div>
+      </div>
+      <div className="pointer-events-none sticky bottom-4 z-30 mt-6 flex justify-end">
+        <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-line bg-warm/95 p-1.5 pl-5 shadow-[0_14px_34px_-12px_rgba(16,47,38,.45)] backdrop-blur">
+          <span className="hidden text-sm text-forest/70 sm:inline">{pub ? 'Changes go live when you update.' : 'Your changes are saved as a draft.'}</span>
+          <Btn disabled={busy || ro} onClick={save} className="rounded-full">{busy ? 'Updating…' : 'Update invitation'}</Btn>
         </div>
       </div>
       {full && (
