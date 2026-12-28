@@ -1,3 +1,4 @@
+import NotFound from '@/pages/NotFound'
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
@@ -106,7 +107,7 @@ export default function App() {
         </Route>
         <Route path="/coordinator/*" element={<RequireRole allow={['coordinator']}><Suspense fallback={null}><Coordinator /></Suspense></RequireRole>} />
         <Route path="/checkin/*" element={<RequireRole allow={['checkin_staff', 'coordinator', 'couple_owner', 'couple_member']}><Suspense fallback={null}><CheckIn /></Suspense></RequireRole>} />
-        <Route path="*" element={<Home />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   )

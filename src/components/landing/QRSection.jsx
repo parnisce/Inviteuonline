@@ -30,7 +30,7 @@ export default function QRSection() {
           <div className="rounded-2xl border border-line bg-warm p-5 text-center shadow-xl">
             <Qr value={`https://${DEMO.url}`} className="h-36 w-36" />
             <p className="mt-3 text-[0.65rem] font-semibold uppercase tracking-widest text-forest">Scan to open</p>
-            <p className="text-[0.65rem] text-forest/60">{DEMO.url}</p>
+            <p className="max-w-full break-all px-2 text-center text-[0.65rem] text-forest/60">{DEMO.url}</p>
           </div>
           <PhoneInvite className="h-72 w-40" />
         </Reveal>
