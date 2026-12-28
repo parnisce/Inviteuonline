@@ -1,4 +1,5 @@
 import NotFound from '@/pages/NotFound'
+import About from '@/pages/About'
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
         <Route path="/templates/preview/:id" element={<TemplateDemo />} />
+        <Route path="/about" element={<About />} />
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route path="/w/:slug" element={<Suspense fallback={null}><PublicInvitation /></Suspense>} />

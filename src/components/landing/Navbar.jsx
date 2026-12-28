@@ -10,7 +10,7 @@ const LINKS = [
   { href: '/#templates', label: 'Templates' },
   { href: '/#how', label: 'How It Works' },
   { href: '/#pricing', label: 'Pricing' },
-  { href: '/#about', label: 'About' },
+  { href: '/about', label: 'About' },
 ]
 
 export default function Navbar() {

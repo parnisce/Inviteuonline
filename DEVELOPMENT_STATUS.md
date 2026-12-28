@@ -186,3 +186,8 @@ Before launch: confirm Supabase email verification is enabled and test accounts 
 - **SEO:** `data/seo.js` (titles, descriptions, FAQs, JSON-LD) and `data/legal.js` are shared by the app (`lib/useSeo.js`) and `scripts/prerender.mjs`,
   which runs after `vite build` and writes 30 static pages, `sitemap.xml`, `robots.txt`, `llms.txt`. Private areas are `noindex` (meta tag and `X-Robots-Tag`).
   Plan prices in structured data come from the plans table at runtime. Tests: `tests/seo.test.mjs`.
+
+## AI visibility (2026-12-29)
+
+`/about` page (data in `data/about.js`), `llms.txt` (short) and `llms-full.txt` (everything: about, features, live plan prices read from the database at build time,
+FAQ, templates, full Terms and Privacy). Every page links `llms.txt` with `<link rel="alternate">`. Prices in the AI files refresh on the next deploy.

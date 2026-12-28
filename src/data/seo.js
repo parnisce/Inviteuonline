@@ -55,6 +55,11 @@ export const PAGES = {
     description: `Browse ${TEMPLATE_LIST.length} digital wedding invitation templates: floral, minimalist, luxury, botanical and more. Customize one, add RSVP and a QR code, and share it online.`,
     parent: 'Templates',
   },
+  '/about': {
+    title: 'About EverAfter · Wedding Planning & Digital Invitations',
+    description: 'What EverAfter is, who it is for and what it does: wedding checklist, budget, guest list, digital invitations, online RSVP and QR check-in.',
+    parent: 'About',
+  },
   '/terms': { title: 'Terms and Conditions · EverAfter', description: 'The terms for using EverAfter, the wedding planning and digital invitation platform.', parent: 'Terms and Conditions' },
   '/privacy': { title: 'Privacy Policy · EverAfter', description: 'How EverAfter collects, uses and protects personal information, in line with the Philippine Data Privacy Act.', parent: 'Privacy Policy' },
 }
@@ -93,5 +98,5 @@ export function jsonLdFor(path, { url = DEFAULT_URL, sameAs = [] } = {}) {
   if (path.startsWith('/templates/preview/')) {
     return [{ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: SITE_NAME, item: `${url}/` }, { '@type': 'ListItem', position: 2, name: 'Templates', item: `${url}/templates` }, { '@type': 'ListItem', position: 3, name: page.parent, item: `${url}${path}` }] }, { '@type': 'WebPage', name: page.title, url: `${url}${path}`, description: page.description, isPartOf: { '@id': `${url}/#website` } }]
   }
-  return [crumbs(page.parent, path), { '@type': 'WebPage', name: page.title, url: `${url}${path}`, description: page.description, isPartOf: { '@id': `${url}/#website` } }]
+  return [crumbs(page.parent, path), { '@type': path === '/about' ? 'AboutPage' : 'WebPage', name: page.title, url: `${url}${path}`, description: page.description, isPartOf: { '@id': `${url}/#website` } }]
 }
