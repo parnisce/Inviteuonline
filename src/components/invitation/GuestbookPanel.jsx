@@ -1,3 +1,4 @@
+import { prepareImage } from '@/lib/image'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { onColor } from '@/components/invitation/TemplateArt'
@@ -27,10 +28,11 @@ export default function GuestbookPanel({ slug, data, accent = '#102F26', preview
     setNote(null)
     if (!file) return
     if (preview) return setNote({ t: 'Preview only. Nothing was uploaded.' })
-    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 5 * 1048576) return setNote({ bad: true, t: 'Please choose a JPG, PNG, WebP or GIF under 5 MB.' })
-    const ext = file.type.split('/')[1]
-    const path = `${data.wedding_id}/guest/${crypto.randomUUID()}.${ext}`
-    const { error: up } = await supabase.storage.from('wedding-media').upload(path, file, { contentType: file.type })
+    if (file.size > 25 * 1048576) return setNote({ bad: true, t: 'That photo is too large (limit 25 MB).' })
+    let img
+    try { img = await prepareImage(file) } catch (err) { return setNote({ bad: true, t: err.message }) }
+    const path = `${data.wedding_id}/guest/${crypto.randomUUID()}.jpg`
+    const { error: up } = await supabase.storage.from('wedding-media').upload(path, img.blob, { contentType: img.type })
     if (up) return setNote({ bad: true, t: 'We couldn’t upload that photo. Photo sharing may be closed.' })
     const { error: reg } = await supabase.rpc('register_guest_photo', { p_slug: slug, p_path: path, p_name: f.name })
     setNote(reg ? { bad: true, t: 'Upload failed. Please try again.' } : { t: 'Thank you! Your photo was shared with the couple.' })

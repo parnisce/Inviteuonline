@@ -1,3 +1,4 @@
+import { prepareImage } from '@/lib/image'
 import { useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import DataTable from './DataTable'
@@ -38,8 +39,10 @@ export default function ResourcePage({ table, title, subtitle, pk = 'id', column
         const v = editing.form[f.name]
         if (f.type === 'file') {
           if (v instanceof File) {
-            const path = `${scope.wedding_id}/${f.folder ?? 'files'}/${crypto.randomUUID()}-${v.name.replace(/[^\w.-]+/g, '_')}`
-            const { error: upErr } = await supabase.storage.from(f.bucket).upload(path, v, { contentType: v.type })
+            let body = v, type = v.type, name = v.name
+            if (/^image\//.test(v.type)) ({ blob: body, type, name } = await prepareImage(v))
+            const path = `${scope.wedding_id}/${f.folder ?? 'files'}/${crypto.randomUUID()}-${name.replace(/[^\w.-]+/g, '_')}`
+            const { error: upErr } = await supabase.storage.from(f.bucket).upload(path, body, { contentType: type })
             if (upErr) throw upErr
             payload[f.name] = path
           }
