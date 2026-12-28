@@ -186,28 +186,74 @@ function Faq({ items, accent }) {
   )
 }
 
-/** Photo grid; tapping a photo opens a lightbox (arrow keys / Esc). The first photo is featured when that fills the grid exactly (5, 9, 13… photos). */
+/** Photo slider: swipe or use the arrows/dots; the centred photo is the active one. Tapping it opens a full-screen viewer (arrow keys / Esc). */
 function Gallery({ photos, mediaUrl, accent, gold, id, anim, banner, preview }) {
   const [open, setOpen] = useState(null)
+  const [idx, setIdx] = useState(0)
+  const [hold, setHold] = useState(false)
+  const track = useRef(null)
+  const frame = useRef(0)
+  const [stopped, setStopped] = useState(false)
   const n = photos.length
+  const reduce = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const go = useCallback((i) => {
+    const el = track.current, sl = el?.querySelectorAll('[data-slide]')[((i % n) + n) % n]
+    if (!el || !sl) return
+    el.scrollTo({ left: sl.offsetLeft - (el.clientWidth - sl.clientWidth) / 2, behavior: reduce ? 'auto' : 'smooth' })
+  }, [n, reduce])
+  const onScroll = () => {
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      const el = track.current; if (!el) return
+      const mid = el.scrollLeft + el.clientWidth / 2
+      let best = 0, d = Infinity
+      const sl = el.querySelectorAll('[data-slide]')
+      for (let i = 0; i < sl.length; i++) { const c = sl[i]; const dd = Math.abs(c.offsetLeft + c.clientWidth / 2 - mid); if (dd < d) { d = dd; best = i } }
+      setIdx(best)
+    })
+  }
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  // Gentle autoplay until the guest touches the slider; never in the builder preview or with reduced motion.
+  useEffect(() => {
+    if (preview || reduce || !anim || n < 2 || hold || stopped) return
+    const t = setInterval(() => { if (!document.hidden) go(idx + 1) }, 4500)
+    return () => clearInterval(t)
+  }, [preview, reduce, anim, n, hold, stopped, idx, go])
   useEffect(() => {
     if (open === null) return
     const k = (e) => { if (e.key === 'Escape') setOpen(null); else if (e.key === 'ArrowRight') setOpen((i) => (i + 1) % n); else if (e.key === 'ArrowLeft') setOpen((i) => (i - 1 + n) % n) }
     document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k)
   }, [open, n])
+  const arrow = 'absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border bg-white/85 text-2xl leading-none shadow-md backdrop-blur transition hover:bg-white @3xl:grid'
   return (
     <Reveal on={anim} className="@3xl:basis-full">
-      <section className="py-8 text-center @3xl:py-12">
+      <section className="py-8 text-center @3xl:py-12" aria-roledescription="carousel" aria-label="Photo gallery">
         <Heading title="Photo Gallery" accent={accent} id={id} banner={banner} />
-        <div className="mt-5 grid grid-flow-dense grid-cols-2 gap-2 @3xl:grid-cols-4 @3xl:gap-4">
-          {photos.map((p, i) => {
-            const big = n % 4 === 1 && n >= 5 && i === 0
-            const img = <img src={mediaUrl(p)} alt={`Wedding photo ${i + 1} of ${n}`} loading="lazy" className={`w-full object-cover transition duration-700 group-hover:scale-110 ${big ? 'h-full min-h-full' : 'aspect-square'}`} />
-            return <Reveal key={p} on={anim} delay={(i % 4) * 0.08} className={big ? 'col-span-2 row-span-2' : ''}>
-              {preview ? <div className="group h-full overflow-hidden rounded-xl">{img}</div> : <button type="button" onClick={() => setOpen(i)} aria-label={`Enlarge photo ${i + 1}`} className="group block h-full w-full overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2" style={{ '--tw-ring-color': accent }}>{img}</button>}
-            </Reveal>
-          })}
+        <div className="relative mt-6" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)} onTouchStart={() => setStopped(true)}>
+          <div ref={track} onScroll={onScroll} tabIndex={0} aria-live="off"
+            onKeyDown={(e) => { if (e.key === 'ArrowRight') { e.preventDefault(); setStopped(true); go(idx + 1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); setStopped(true); go(idx - 1) } }}
+            className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-6 focus:outline-none [scrollbar-width:none] @3xl:gap-6 [&::-webkit-scrollbar]:hidden">
+            <div aria-hidden="true" className="shrink-0 basis-[calc(11%-0.75rem)] @3xl:basis-[calc(34%-1.5rem)] @5xl:basis-[calc(36%-1.5rem)]" />
+            {photos.map((p, i) => {
+              const on = i === idx
+              const img = <img src={mediaUrl(p)} alt={`Wedding photo ${i + 1} of ${n}`} loading={i < 3 ? 'eager' : 'lazy'} draggable="false" className="h-full w-full object-cover" />
+              return (
+                <div key={`${p}${i}`} data-slide role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}`} className={`aspect-[4/5] shrink-0 basis-[78%] snap-center overflow-hidden rounded-2xl shadow-lg transition-all duration-500 @3xl:basis-[32%] @5xl:basis-[28%] ${on ? 'scale-100 opacity-100' : 'scale-[0.9] opacity-55'}`} style={{ boxShadow: on ? '0 18px 40px -18px rgba(0,0,0,.45)' : undefined }}>
+                  <button type="button" onClick={() => { setStopped(true); if (on && !preview) setOpen(i); else go(i) }} aria-label={on && !preview ? `Enlarge photo ${i + 1}` : `Show photo ${i + 1}`} className={`block h-full w-full focus:outline-none focus-visible:ring-4 ${on && !preview ? 'cursor-zoom-in' : ''}`} style={{ '--tw-ring-color': accent }}>{img}</button>
+                </div>
+              )
+            })}
+            <div aria-hidden="true" className="shrink-0 basis-[calc(11%-0.75rem)] @3xl:basis-[calc(34%-1.5rem)] @5xl:basis-[calc(36%-1.5rem)]" />
+          </div>
+          {n > 1 && <>
+            <button type="button" onClick={() => { setStopped(true); go(idx - 1) }} aria-label="Previous photo" className={`${arrow} left-3 @5xl:left-8`} style={{ borderColor: accent, color: accent }}>‹</button>
+            <button type="button" onClick={() => { setStopped(true); go(idx + 1) }} aria-label="Next photo" className={`${arrow} right-3 @5xl:right-8`} style={{ borderColor: accent, color: accent }}>›</button></>}
         </div>
+        {n > 1 && <div className="mt-4 flex flex-col items-center gap-2">
+          <div className="flex max-w-full flex-wrap justify-center gap-2" role="group" aria-label="Choose a photo">
+            {photos.map((p, i) => <button key={`${p}${i}`} type="button" onClick={() => { setStopped(true); go(i) }} aria-label={`Go to photo ${i + 1}`} aria-current={i === idx} className="h-2.5 rounded-full transition-all duration-300" style={{ width: i === idx ? '1.6rem' : '0.625rem', background: accent, opacity: i === idx ? 1 : 0.28 }} />)}
+          </div>
+          <p className="text-xs tabular-nums opacity-60" aria-live="polite">{idx + 1} / {n}</p></div>}
       </section>
       {open !== null && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => setOpen(null)}>
