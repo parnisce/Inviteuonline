@@ -15,7 +15,7 @@ export const TEMPLATES = [
   ...family(
     { id: 'brown', name: 'Minimalism - Brown', blurb: 'Warm earthy tones, dried flowers and a taped polaroid.', bg: '#F1E6D8', ink: '#6B5648', accent: '#7A6558', gold: '#B8976B', font: 'serif', names: 'italic', frame: null, emblem: 'heart', btn: 'solid', polaroid: true, cover: true, style: 'Simple and Minimalist', colour: 'Brown', season: 'Fall', badge: 'Most loved', featured: true },
     [
-      { id: 'brown-red', name: 'Minimalism - Dark Red', blurb: 'Dried flowers and a polaroid in deep wine tones.', bg: '#F4E6E2', ink: '#5A1F28', accent: '#7A2634', colour: 'Burgundy', season: 'Winter', badge: 'Hot' },
+      { id: 'brown-red', name: 'Minimalism - Dark Red', blurb: 'Dried flowers and a polaroid, with a deep wine schedule card and peonies.', bg: '#F4E6E2', ink: '#5A1F28', accent: '#7A2634', colour: 'Burgundy', season: 'Winter', badge: 'Hot', scheduleCard: true, bold: true },
       { id: 'brown-blue', name: 'Minimalism - Dark Blue', blurb: 'Dried flowers and a polaroid in quiet navy.', bg: '#E8ECF1', ink: '#1D2B45', accent: '#243B63', colour: 'Blue', season: 'Winter' },
       { id: 'brown-green', name: 'Minimalism - Green', blurb: 'Dried flowers and a polaroid in soft moss.', bg: '#EDEFE2', ink: '#34432F', accent: '#4C6444', colour: 'Green', season: 'Spring' },
     ],

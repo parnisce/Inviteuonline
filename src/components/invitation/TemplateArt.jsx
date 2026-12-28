@@ -404,3 +404,59 @@ export function onColor(hex) {
   const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16))
   return 0.299 * r + 0.587 * g + 0.114 * b > 165 ? '#0B261F' : '#FFFEFA'
 }
+
+/** One layered peony: three rings of petals around a small core. */
+function LayerPeony({ cx, cy, r, outer, mid, inner, core }) {
+  const ring = (n, rr, len, wid, fill, rot) => Array.from({ length: n }, (_, i) => <ellipse key={`${rr}-${i}`} cx={cx} cy={cy - rr} rx={wid} ry={len} fill={fill} stroke="rgba(0,0,0,.22)" strokeWidth=".7" transform={`rotate(${rot + (i * 360) / n} ${cx} ${cy})`} />)
+  return (
+    <g>
+      {ring(9, r * 0.6, r * 0.56, r * 0.4, outer, 0)}
+      {ring(8, r * 0.4, r * 0.42, r * 0.3, mid, 20)}
+      {ring(6, r * 0.22, r * 0.28, r * 0.2, inner, 8)}
+      <circle cx={cx} cy={cy} r={r * 0.13} fill={core} />
+      {Array.from({ length: 9 }, (_, i) => <circle key={i} cx={cx + Math.cos(i * 0.7) * r * 0.2} cy={cy + Math.sin(i * 0.7) * r * 0.2} r={r * 0.025} fill="#E9C77A" />)}
+    </g>
+  )
+}
+
+/** A hand-built spray of burgundy and cream peonies, leaves and berry stems, drawn in the template's accent color. */
+export function PeonySpray({ accent = '#7A2634', className = '' }) {
+  const deep = `color-mix(in srgb, ${accent} 80%, #000000)`, rich = accent, soft = `color-mix(in srgb, ${accent} 62%, #ffffff)`
+  const leaf = (x, y, rot, s = 1) => <path d="M0 0C10 -14 28 -16 40 -4C30 8 12 12 0 0Z" fill="#8E9468" stroke="rgba(0,0,0,.2)" strokeWidth=".7" transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`} />
+  return (
+    <svg viewBox="0 0 220 330" className={className} aria-hidden="true">
+      <path d="M150 330C140 250 120 180 150 20" stroke="#7B6A45" strokeWidth="1.6" fill="none" />
+      <path d="M150 120C170 90 188 70 200 30" stroke="#7B6A45" strokeWidth="1.4" fill="none" />
+      <path d="M150 200C120 170 100 150 96 110" stroke="#7B6A45" strokeWidth="1.4" fill="none" />
+      {[[150, 24], [160, 46], [172, 66], [186, 44], [196, 30], [200, 54], [106, 126], [98, 108], [112, 142]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 3 ? 3.6 : 4.6} fill={i % 2 ? deep : rich} stroke="rgba(0,0,0,.25)" strokeWidth=".6" />)}
+      {leaf(128, 96, -150, 1)}{leaf(172, 160, -30, 1.1)}{leaf(112, 270, -160, 1.2)}{leaf(160, 290, -40, 1.1)}{leaf(76, 190, -170, 0.9)}{leaf(188, 236, -20, 1)}
+      <LayerPeony cx={118} cy={186} r={46} outer={deep} mid={rich} inner={soft} core="#5A1A22" />
+      <LayerPeony cx={142} cy={262} r={54} outer={rich} mid={deep} inner={soft} core="#4A1219" />
+      <LayerPeony cx={170} cy={140} r={34} outer="#EBD9BC" mid="#F6EBD6" inner="#FBF4E6" core="#C9A24C" />
+      <g transform="translate(78 250)">{Array.from({ length: 5 }, (_, i) => <ellipse key={i} cx="0" cy="-13" rx="9" ry="13" fill="#FBF6EC" stroke="rgba(0,0,0,.18)" strokeWidth=".7" transform={`rotate(${i * 72})`} />)}<circle r="5" fill="#C9A24C" /></g>
+    </svg>
+  )
+}
+
+const SCHEDULE_ICONS = [
+  [/photo|picture|selfie/i, 'camera'], [/cake/i, 'cake'], [/cocktail|drinks?\b|\bbar\b/i, 'cocktail'],
+  [/dinner|lunch|meal|feast|buffet|food|dining/i, 'plate'], [/toast|speech|champagne|wine/i, 'glass'],
+  [/vow|ceremony|processional|exchange|ring/i, 'rings'], [/danc|music|band|\bdj\b|party/i, 'music'],
+]
+export const scheduleIconKind = (text) => SCHEDULE_ICONS.find(([re]) => re.test(String(text)))?.[1] ?? null
+
+/** Small line icons for the schedule card (camera, cake, dinner plate, toast, rings, music, cocktail). */
+export function ScheduleIcon({ kind, className = '' }) {
+  const p = { fill: 'none', stroke: '#EBCB8B', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  const body = {
+    camera: <><rect x="6" y="15" width="32" height="20" rx="4" {...p} /><path d="M15 15l2-5h10l2 5" {...p} /><circle cx="22" cy="25" r="6.5" {...p} /><circle cx="22" cy="25" r="2.4" fill="#EBCB8B" /></>,
+    cake: <><rect x="8" y="30" width="28" height="7" rx="2" {...p} /><rect x="12" y="22" width="20" height="8" rx="2" {...p} /><rect x="16" y="15" width="12" height="7" rx="2" {...p} /><path d="M22 15v-5" {...p} /><circle cx="22" cy="8" r="1.6" fill="#EBCB8B" /></>,
+    plate: <><circle cx="22" cy="22" r="13" {...p} /><circle cx="22" cy="22" r="7.5" {...p} /><path d="M4 9v10M7 9v10M4 14h3M40 9v22" {...p} /></>,
+    glass: <><path d="M16 6h12l-1.5 12a4.5 4.5 0 0 1-9 0z" {...p} /><path d="M22 22v13M16 37h12" {...p} /><path d="M19 12h6" {...p} /></>,
+    rings: <><circle cx="16" cy="25" r="9" {...p} /><circle cx="28" cy="25" r="9" {...p} /><path d="M13 13l3-4 3 4-3 3z" {...p} /></>,
+    music: <><path d="M16 31V10l17-4v21" {...p} /><circle cx="12" cy="32" r="4.5" {...p} /><circle cx="29" cy="28" r="4.5" {...p} /></>,
+    cocktail: <><path d="M7 9h30L22 24z" {...p} /><path d="M22 24v12M15 37h14" {...p} /><circle cx="30" cy="6" r="2.4" {...p} /></>,
+  }[kind]
+  if (!body) return null
+  return <svg viewBox="0 0 44 44" className={className} aria-hidden="true">{body}</svg>
+}

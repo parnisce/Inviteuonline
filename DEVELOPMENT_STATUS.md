@@ -148,3 +148,5 @@ Not done / notes:
 - Calendar download is client-side only; it is generated from the first venue's time.
 
 - **Photo gallery is a 3D coverflow slider** (modelled on the layout idea of ChungDoi's gallery, own code): the active photo sits flat in the middle, neighbours turn away and shrink on both sides, and it wraps around. Swipe, arrows or arrow keys; gentle autoplay that stops once a guest touches it and is off in the builder preview and for reduced-motion users. Tapping the active photo opens the full-screen viewer.
+
+- **Schedule card + bold headings** (layout idea from ChungDoi's Dark Red demo, own artwork): a bold "Dress Code" block with outlined swatches, then a deep accent-coloured card holding the wedding day schedule (large times, dotted centre line, small icons chosen from keywords such as photo, cake, dinner, toast, ceremony, dance) with a peony spray straddling the card edge. On by default for Minimalism - Dark Red; any invitation can choose it under Timeline > Schedule style (`content.schedule_style`: `card` or `plain`).
