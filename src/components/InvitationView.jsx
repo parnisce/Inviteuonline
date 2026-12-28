@@ -90,22 +90,25 @@ function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single }
   )
 }
 
-/** Vertical timeline from "time | event" lines (lines without a time still show). */
-function Timeline({ items, accent }) {
+/** Wedding day timeline: big serif times, a centre line with dots, small icons beside matching events, rows rising in one by one. */
+function Timeline({ items, accent, anim }) {
+  const rows = items.map((l) => { const [t, ...r] = String(l).split('|'); const has = r.length > 0; const text = has ? r.join('|').trim() : String(l).trim(); return { time: has ? t.trim() : '', text, icon: scheduleIconKind(text) } })
+  const anyIcon = rows.some((r) => r.icon)
   return (
     <ol className="mx-auto max-w-xl text-left">
-      {items.map((l, i) => {
-        const [t, ...r] = String(l).split('|'); const hasT = r.length > 0; const text = hasT ? r.join('|').trim() : String(l)
-        const last = i === items.length - 1
-        return (
-          <li key={i} className="grid grid-cols-[5.25rem_1fr] gap-x-4 @3xl:grid-cols-[7rem_1fr]">
-            <span className="pt-px text-right text-sm font-semibold tabular-nums @3xl:text-base" style={{ color: accent }}>{hasT ? t.trim() : ''}</span>
-            <div className={`relative border-l pl-5 @3xl:pl-7 ${last ? '' : 'pb-6 @3xl:pb-8'}`} style={{ borderColor: last ? 'transparent' : `color-mix(in srgb, ${accent} 45%, transparent)` }}>
-              <span className="absolute -left-[5.5px] top-[0.45rem] h-2.5 w-2.5 rounded-full" style={{ background: accent, boxShadow: `0 0 0 4px color-mix(in srgb, ${accent} 20%, transparent)` }} />
-              <p className="text-sm leading-relaxed @3xl:text-base">{text}</p>
-            </div>
-          </li>)
-      })}
+      {rows.map((r, i) => (
+        <Reveal key={i} on={anim} delay={Math.min(i, 6) * 0.07}>
+          <li className={`grid items-center py-3.5 @3xl:py-5 ${anyIcon ? 'grid-cols-[2.4rem_4.2rem_1.4rem_1fr] @3xl:grid-cols-[3.4rem_6.5rem_2.4rem_1fr]' : 'grid-cols-[4.6rem_1.4rem_1fr] @3xl:grid-cols-[7rem_2.4rem_1fr]'}`}>
+            {anyIcon && <span className="flex justify-center">{r.icon && <ScheduleIcon kind={r.icon} color={accent} className="h-7 w-7 @3xl:h-10 @3xl:w-10" />}</span>}
+            <span className="pr-2 text-right font-display text-base font-medium tabular-nums @3xl:text-2xl" style={{ color: accent }}>{r.time}</span>
+            <span className="relative grid place-items-center self-stretch" aria-hidden="true">
+              <span className={`absolute left-1/2 w-px -translate-x-1/2 ${i === 0 ? 'top-1/2' : '-top-3.5 @3xl:-top-5'} ${i === rows.length - 1 ? 'bottom-1/2' : '-bottom-3.5 @3xl:-bottom-5'}`} style={{ background: `color-mix(in srgb, ${accent} 40%, transparent)` }} />
+              <span className="relative z-10 h-3 w-3 rounded-full @3xl:h-3.5 @3xl:w-3.5" style={{ background: accent, boxShadow: `0 0 0 4px color-mix(in srgb, ${accent} 22%, transparent)` }} />
+            </span>
+            <span className="pl-2 text-sm leading-snug @3xl:pl-4 @3xl:text-xl">{r.text}</span>
+          </li>
+        </Reveal>
+      ))}
     </ol>
   )
 }
@@ -452,7 +455,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} ev={ev} fallbackDate={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
             {gallery.length > 0 && mediaUrl && <Gallery photos={gallery} mediaUrl={mediaUrl} accent={accent} gold={gold} id={art} anim={anim} banner={banner} preview={preview} />}
             {cardOn && dressBlock}
-            {lines(c.schedule).length > 0 && (cardOn ? <ScheduleCard items={lines(c.schedule)} accent={accent} anim={anim} /> : <Section title="Wedding Day Timeline" full {...sec} delay={0.05}><Timeline items={lines(c.schedule)} accent={accent} /></Section>)}
+            {lines(c.schedule).length > 0 && (cardOn ? <ScheduleCard items={lines(c.schedule)} accent={accent} anim={anim} /> : <Section title="Wedding Day Timeline" full {...sec} delay={0.05}><Timeline items={lines(c.schedule)} accent={accent} anim={anim} /></Section>)}
             {!cardOn && dressBlock}
             {lines(c.entourage).length > 0 && <Section title="Our Entourage" {...sec} delay={0.12}><ul className="space-y-1">{lines(c.entourage).map((l, i) => <li key={i}>{l}</li>)}</ul></Section>}
             {c.gift_info && <Section title="Gifts" {...sec} delay={0.08}><p className="whitespace-pre-line">{c.gift_info}</p></Section>}
