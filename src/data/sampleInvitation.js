@@ -17,8 +17,11 @@ export function sampleInvitation(t, { cover } = {}) {
     theme: {},
     rsvp_open: true,
     rsvp_deadline: subMonths(date, 1).toISOString(),
-    guestbook: false,
-    photos: false,
+    guestbook: true,
+    photos: true,
+    meals: true,
+    open_party_max: 3,
+    questions: [],
     gallery: tones.map(([a, b], i) => photo(a, b, 600, i % 3 === 0 ? 750 : 600)),
     content: {
       tagline: 'Together with their families',
