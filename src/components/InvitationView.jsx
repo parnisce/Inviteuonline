@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { addDays, addHours, format, getDay, getDaysInMonth, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Backdrop, Drift, DriedSprig, Emblem, MonogramMark, Names, Ornament, Polaroid, initialsOf, onColor } from '@/components/invitation/TemplateArt'
+import { Backdrop, Drift, DriedSprig, Emblem, MonogramMark, Names, Ornament, PeonySpray, Polaroid, ScheduleIcon, initialsOf, onColor, scheduleIconKind } from '@/components/invitation/TemplateArt'
 import EnvelopeCover from '@/components/invitation/EnvelopeCover'
 import { TEMPLATES } from '@/data/templates'
 
@@ -45,16 +45,17 @@ function useDebounced(value, ms) {
 }
 
 /** Section title: small caps + ornament, or a solid banner bar for banner templates. */
-function Heading({ title, accent, id, banner }) {
+function Heading({ title, accent, id, banner, bold }) {
+  if (bold) return <h2 className="font-display text-2xl font-bold uppercase tracking-wide @3xl:text-4xl">{title}</h2>
   if (banner) return <h2 className="rounded-md px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.3em] @3xl:text-sm" style={{ background: accent, color: onColor(accent) }}>{title}</h2>
   return <><h2 className="text-[0.65rem] font-semibold uppercase tracking-[0.35em] @3xl:text-xs" style={{ color: accent }}>{title}</h2><Ornament id={id} accent={accent} className="mt-3 opacity-80" /></>
 }
 
-function Section({ title, children, full, accent, id, anim, delay, banner }) {
+function Section({ title, children, full, accent, id, anim, delay, banner, bold }) {
   return (
     <Reveal on={anim} delay={delay} className={full ? '@3xl:basis-full' : '@3xl:basis-[calc(50%-0.75rem)] @5xl:basis-[calc(33.333%-1rem)]'}>
-      <section className={`h-full py-8 text-center @3xl:rounded-2xl @3xl:border @3xl:px-8 @3xl:py-10 `} style={hairline}>
-        <Heading title={title} accent={accent} id={id} banner={banner} />
+      <section className={`h-full py-8 text-center @3xl:rounded-2xl @3xl:px-8 @3xl:py-10 ${bold ? '' : '@3xl:border'}`} style={bold ? undefined : hairline}>
+        <Heading title={title} accent={accent} id={id} banner={banner} bold={bold} />
         <div className={`mx-auto mt-4 text-sm leading-relaxed @3xl:text-base ${full ? 'max-w-md @3xl:max-w-3xl @3xl:text-lg' : 'max-w-md'}`}>{children}</div>
       </section>
     </Reveal>
@@ -169,6 +170,32 @@ function DayCard({ day, time, rawTime, place, couple, slug, accent, ...sec }) {
         </div>
       </div>
     </Section>
+  )
+}
+
+/** Wedding day schedule inside a deep accent-coloured card: big times, a dotted centre line, little icons and a peony spray on the edge. */
+function ScheduleCard({ items, accent, anim }) {
+  const bg = `color-mix(in srgb, ${accent} 70%, #000000)`
+  const rows = items.map((l) => { const [t, ...r] = String(l).split('|'); const has = r.length > 0; const text = has ? r.join('|').trim() : String(l).trim(); return { time: has ? t.trim() : '', text, icon: scheduleIconKind(text) } })
+  return (
+    <Reveal on={anim} className="@3xl:basis-full">
+      <section className="relative my-6 rounded-2xl px-5 py-10 text-[#F6EEE2] shadow-[0_30px_60px_-24px_rgba(40,8,12,.6)] @3xl:mx-auto @3xl:max-w-4xl @3xl:px-16 @3xl:py-16" style={{ background: bg }} aria-label="Wedding day schedule">
+        <h2 className="text-center font-display text-2xl font-bold uppercase tracking-wide @3xl:text-4xl">Wedding Day Schedule</h2>
+        <ol className="mx-auto mt-6 max-w-lg pr-[26%] @3xl:mt-10 @3xl:max-w-xl @3xl:pr-0">
+          {rows.map((r, i) => (
+            <li key={i} className="grid grid-cols-[2.4rem_3.9rem_1.4rem_1fr] items-center py-4 @3xl:grid-cols-[3.6rem_6rem_2.4rem_1fr] @3xl:py-5">
+              <span className="flex justify-center">{r.icon && <ScheduleIcon kind={r.icon} className="h-8 w-8 @3xl:h-11 @3xl:w-11" />}</span>
+              <span className="pr-2 text-right font-display text-base tabular-nums @3xl:text-2xl">{r.time}</span>
+              <span className="relative grid place-items-center self-stretch" aria-hidden="true">
+                <span className={`absolute left-1/2 w-px -translate-x-1/2 bg-[#F6EEE2]/40 ${i === 0 ? 'top-1/2' : '-top-4 @3xl:-top-5'} ${i === rows.length - 1 ? 'bottom-1/2' : '-bottom-4 @3xl:-bottom-5'}`} />
+                <span className="relative z-10 h-3 w-3 rounded-full bg-[#F6EEE2] ring-4 ring-[#F6EEE2]/25 @3xl:h-3.5 @3xl:w-3.5" />
+              </span>
+              <span className="pl-2 text-sm leading-snug opacity-90 @3xl:pl-4 @3xl:text-xl">{r.text}</span>
+            </li>))}
+        </ol>
+        <PeonySpray accent={accent} className="pointer-events-none absolute -right-3 top-[14%] w-[40%] max-w-[15rem] @3xl:-right-20 @3xl:w-[19rem] @3xl:max-w-none" />
+      </section>
+    </Reveal>
   )
 }
 
@@ -372,16 +399,19 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const music = useMusic(musicSrc, !preview && !coverOn)
   const overlay = Math.min(80, Math.max(0, Number(c.hero_overlay ?? 38))) / 100
   const banner = base.banner === true
+  const bold = base.bold === true
+  const cardOn = (c.schedule_style === 'card' || c.schedule_style === 'plain' ? c.schedule_style === 'card' : base.scheduleCard === true)
   const palette = lines(c.palette).map(validHex).filter(Boolean).slice(0, 6)
   const rawEvents = (Array.isArray(c.events) ? c.events : []).filter((e) => e && typeof e === 'object' && (e.venue || e.address || e.title)).slice(0, 4)
   // Older invitations only had a venue name and a map link: show them as one venue card.
   const events = rawEvents.length ? rawEvents : (data.venue || c.map_url) ? [{ title: 'Location', venue: data.venue, map_url: c.map_url }] : []
-  const sec = { accent, id: art, anim, banner }
+  const sec = { accent, id: art, anim, banner, bold }
   const day = parseDay(data.wedding_date)
   const faq = (Array.isArray(c.faq) ? c.faq : []).filter((x) => x && typeof x === 'object' && String(x.q ?? '').trim()).map((x) => ({ q: String(x.q).trim(), a: String(x.a ?? '').trim() })).slice(0, 8)
   const live = safeUrl(c.livestream_url)
   const deadline = data.rsvp_deadline ? new Date(data.rsvp_deadline) : null
   const firstEv = events[0]
+  const dressBlock = (c.dress_code || palette.length > 0) ? <Section title="Dress Code" {...(cardOn ? { full: true } : {})} {...sec}><Palette label={c.dress_code} colors={palette} /></Section> : null
   const heroInk = heroImg ? '#FFFEFA' : ink, heroAccent = heroImg ? '#E9D5A6' : gold
   const btnBg = heroImg ? '#FFFEFA' : base.btn === 'outline' ? 'transparent' : accent
   const btnFg = heroImg ? '#0B261F' : base.btn === 'outline' ? ink : onColor(accent)
@@ -421,8 +451,9 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {c.story && <Section title="Our Story" full {...sec}><p className="whitespace-pre-line">{c.story}</p></Section>}
             {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} ev={ev} fallbackDate={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
             {gallery.length > 0 && mediaUrl && <Gallery photos={gallery} mediaUrl={mediaUrl} accent={accent} gold={gold} id={art} anim={anim} banner={banner} preview={preview} />}
-            {lines(c.schedule).length > 0 && <Section title="Wedding Day Timeline" full {...sec} delay={0.05}><Timeline items={lines(c.schedule)} accent={accent} /></Section>}
-            {(c.dress_code || palette.length > 0) && <Section title="Dress Code" {...sec}><Palette label={c.dress_code} colors={palette} /></Section>}
+            {cardOn && dressBlock}
+            {lines(c.schedule).length > 0 && (cardOn ? <ScheduleCard items={lines(c.schedule)} accent={accent} anim={anim} /> : <Section title="Wedding Day Timeline" full {...sec} delay={0.05}><Timeline items={lines(c.schedule)} accent={accent} /></Section>)}
+            {!cardOn && dressBlock}
             {lines(c.entourage).length > 0 && <Section title="Our Entourage" {...sec} delay={0.12}><ul className="space-y-1">{lines(c.entourage).map((l, i) => <li key={i}>{l}</li>)}</ul></Section>}
             {c.gift_info && <Section title="Gifts" {...sec} delay={0.08}><p className="whitespace-pre-line">{c.gift_info}</p></Section>}
             {faq.length > 0 && <Section title="Questions & Answers" full {...sec}><Faq items={faq} accent={accent} /></Section>}
