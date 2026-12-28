@@ -90,22 +90,24 @@ function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single }
   )
 }
 
-/** Wedding day timeline: big serif times, a centre line with dots, small icons beside matching events, rows rising in one by one. */
+/** Wedding day timeline, centred on its line: icon + big serif time on the left, dot on the centre line, event on the right. */
 function Timeline({ items, accent, anim }) {
   const rows = items.map((l) => { const [t, ...r] = String(l).split('|'); const has = r.length > 0; const text = has ? r.join('|').trim() : String(l).trim(); return { time: has ? t.trim() : '', text, icon: scheduleIconKind(text) } })
   const anyIcon = rows.some((r) => r.icon)
   return (
-    <ol className="mx-auto max-w-xl text-left">
+    <ol className="mx-auto max-w-2xl">
       {rows.map((r, i) => (
         <Reveal key={i} on={anim} delay={Math.min(i, 6) * 0.07}>
-          <li className={`grid items-center py-3.5 @3xl:py-5 ${anyIcon ? 'grid-cols-[2.4rem_4.2rem_1.4rem_1fr] @3xl:grid-cols-[3.4rem_6.5rem_2.4rem_1fr]' : 'grid-cols-[4.6rem_1.4rem_1fr] @3xl:grid-cols-[7rem_2.4rem_1fr]'}`}>
-            {anyIcon && <span className="flex justify-center">{r.icon && <ScheduleIcon kind={r.icon} color={accent} className="h-7 w-7 @3xl:h-10 @3xl:w-10" />}</span>}
-            <span className="pr-2 text-right font-display text-base font-medium tabular-nums @3xl:text-2xl" style={{ color: accent }}>{r.time}</span>
+          <li className="grid grid-cols-[1fr_1.4rem_1fr] items-center py-3.5 @3xl:grid-cols-[1fr_2.4rem_1fr] @3xl:py-5">
+            <span className="flex items-center justify-end gap-2 pr-1 @3xl:gap-4 @3xl:pr-2">
+              {anyIcon && <span className="flex w-7 justify-center @3xl:w-10">{r.icon && <ScheduleIcon kind={r.icon} color={accent} className="h-7 w-7 @3xl:h-10 @3xl:w-10" />}</span>}
+              <span className="min-w-[4.1rem] text-right font-display text-base font-medium tabular-nums @3xl:min-w-[6.5rem] @3xl:text-2xl" style={{ color: accent }}>{r.time}</span>
+            </span>
             <span className="relative grid place-items-center self-stretch" aria-hidden="true">
               <span className={`absolute left-1/2 w-px -translate-x-1/2 ${i === 0 ? 'top-1/2' : '-top-3.5 @3xl:-top-5'} ${i === rows.length - 1 ? 'bottom-1/2' : '-bottom-3.5 @3xl:-bottom-5'}`} style={{ background: `color-mix(in srgb, ${accent} 40%, transparent)` }} />
               <span className="relative z-10 h-3 w-3 rounded-full @3xl:h-3.5 @3xl:w-3.5" style={{ background: accent, boxShadow: `0 0 0 4px color-mix(in srgb, ${accent} 22%, transparent)` }} />
             </span>
-            <span className="pl-2 text-sm leading-snug @3xl:pl-4 @3xl:text-xl">{r.text}</span>
+            <span className="pl-1 text-left text-sm leading-snug @3xl:pl-2 @3xl:text-xl">{r.text}</span>
           </li>
         </Reveal>
       ))}
