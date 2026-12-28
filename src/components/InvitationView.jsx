@@ -186,28 +186,65 @@ function Faq({ items, accent }) {
   )
 }
 
-/** Photo grid; tapping a photo opens a lightbox (arrow keys / Esc). The first photo is featured when that fills the grid exactly (5, 9, 13… photos). */
+// How far each photo sits from the active one: [translateX %, translateZ px, rotateY deg, scale, opacity].
+const POSES = [[0, 0, 0, 1, 1], [68, -160, 50, 0.88, 1], [112, -320, 68, 0.76, 0.85], [136, -440, 82, 0.66, 0]]
+
+/** 3D coverflow: the active photo sits flat in the middle, neighbours turn away and shrink on both sides, and it wraps around.
+ *  Swipe, use the arrows or arrow keys; tapping the active photo opens a full-screen viewer (arrow keys / Esc). */
 function Gallery({ photos, mediaUrl, accent, gold, id, anim, banner, preview }) {
   const [open, setOpen] = useState(null)
+  const [idx, setIdx] = useState(0)
+  const [hold, setHold] = useState(false)
+  const [stopped, setStopped] = useState(false)
+  const down = useRef(null)
+  const swiped = useRef(false)
   const n = photos.length
+  const reduce = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const step = useCallback((k) => setIdx((i) => (((i + k) % n) + n) % n), [n])
+  // Gentle autoplay until the guest touches the gallery; never in the builder preview or with reduced motion.
+  useEffect(() => {
+    if (preview || reduce || !anim || n < 2 || hold || stopped) return
+    const t = setInterval(() => { if (!document.hidden) step(1) }, 4500)
+    return () => clearInterval(t)
+  }, [preview, reduce, anim, n, hold, stopped, step])
   useEffect(() => {
     if (open === null) return
     const k = (e) => { if (e.key === 'Escape') setOpen(null); else if (e.key === 'ArrowRight') setOpen((i) => (i + 1) % n); else if (e.key === 'ArrowLeft') setOpen((i) => (i - 1 + n) % n) }
     document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k)
   }, [open, n])
+  const arrow = 'absolute top-1/2 z-[120] grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border bg-white/85 text-2xl leading-none shadow-md backdrop-blur transition hover:bg-white @3xl:h-12 @3xl:w-12'
   return (
     <Reveal on={anim} className="@3xl:basis-full">
-      <section className="py-8 text-center @3xl:py-12">
+      <section className="py-8 text-center @3xl:py-12" aria-roledescription="carousel" aria-label="Photo gallery">
         <Heading title="Photo Gallery" accent={accent} id={id} banner={banner} />
-        <div className="mt-5 grid grid-flow-dense grid-cols-2 gap-2 @3xl:grid-cols-4 @3xl:gap-4">
-          {photos.map((p, i) => {
-            const big = n % 4 === 1 && n >= 5 && i === 0
-            const img = <img src={mediaUrl(p)} alt={`Wedding photo ${i + 1} of ${n}`} loading="lazy" className={`w-full object-cover transition duration-700 group-hover:scale-110 ${big ? 'h-full min-h-full' : 'aspect-square'}`} />
-            return <Reveal key={p} on={anim} delay={(i % 4) * 0.08} className={big ? 'col-span-2 row-span-2' : ''}>
-              {preview ? <div className="group h-full overflow-hidden rounded-xl">{img}</div> : <button type="button" onClick={() => setOpen(i)} aria-label={`Enlarge photo ${i + 1}`} className="group block h-full w-full overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2" style={{ '--tw-ring-color': accent }}>{img}</button>}
-            </Reveal>
-          })}
+        <div className="relative mt-4 @3xl:mt-8" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+          <div tabIndex={0} aria-live="off" style={{ perspective: '1400px', touchAction: 'pan-y' }}
+            onKeyDown={(e) => { if (e.key === 'ArrowRight') { e.preventDefault(); setStopped(true); step(1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); setStopped(true); step(-1) } }}
+            onPointerDown={(e) => { down.current = e.clientX; swiped.current = false }}
+            onPointerUp={(e) => { if (down.current === null) return; const dx = e.clientX - down.current; down.current = null; if (Math.abs(dx) > 40) { swiped.current = true; setStopped(true); step(dx < 0 ? 1 : -1) } }}
+            onPointerCancel={() => { down.current = null }}
+            className="relative mx-auto h-[24rem] w-full touch-pan-y select-none overflow-x-clip focus:outline-none @3xl:h-[34rem]">
+            {photos.map((p, i) => {
+              let d = (((i - idx) % n) + n) % n
+              if (d > n / 2) d -= n
+              const a = Math.min(Math.abs(d), 3), sign = Math.sign(d), [x, z, r, sc, o] = POSES[a]
+              const on = d === 0
+              return (
+                <div key={`${p}${i}`} data-slide role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}`} aria-hidden={o === 0}
+                  className="absolute left-1/2 top-1/2 aspect-[4/5] h-[92%] overflow-hidden rounded-2xl shadow-xl"
+                  style={{ transform: `translate(-50%, -50%) translateX(${sign * x}%) translateZ(${z}px) rotateY(${-sign * r}deg) scale(${sc})`, opacity: o, zIndex: 100 - a, pointerEvents: o === 0 ? 'none' : 'auto', transition: reduce ? 'none' : 'transform 1100ms cubic-bezier(.4,0,.2,1), opacity 1100ms cubic-bezier(.4,0,.2,1)' }}>
+                  <button type="button" tabIndex={o === 0 ? -1 : 0} onClick={() => { if (swiped.current) return; setStopped(true); if (on && !preview) setOpen(i); else setIdx(i) }} aria-label={on && !preview ? `Enlarge photo ${i + 1}` : `Show photo ${i + 1}`} className={`block h-full w-full focus:outline-none focus-visible:ring-4 ${on && !preview ? 'cursor-zoom-in' : ''}`} style={{ '--tw-ring-color': accent }}>
+                    <img src={mediaUrl(p)} alt={`Wedding photo ${i + 1} of ${n}`} loading={a < 3 ? 'eager' : 'lazy'} draggable="false" className="h-full w-full object-cover" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          {n > 1 && <>
+            <button type="button" onClick={() => { setStopped(true); step(-1) }} aria-label="Previous photo" className={`${arrow} left-1 @3xl:left-8`} style={{ borderColor: accent, color: accent }}>‹</button>
+            <button type="button" onClick={() => { setStopped(true); step(1) }} aria-label="Next photo" className={`${arrow} right-1 @3xl:right-8`} style={{ borderColor: accent, color: accent }}>›</button></>}
         </div>
+        {n > 1 && <p className="mt-3 text-xs tabular-nums opacity-60" aria-live="polite">{idx + 1} / {n}</p>}
       </section>
       {open !== null && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => setOpen(null)}>

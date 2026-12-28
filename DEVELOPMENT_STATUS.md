@@ -146,3 +146,5 @@ Not done / notes:
 - Admin → Templates rows override the built-in list in the builder picker; add rows with these slugs to list them there (green, green-burgundy, green-navy, brown, brown-red, brown-blue, brown-green, coastal, coastal-teal, boho, boho-sage, sand, sand-noir, plus the originals).
 - "Where to stay" (hotel suggestions), a vertical envelope and a guest-wishes feed are not built.
 - Calendar download is client-side only; it is generated from the first venue's time.
+
+- **Photo gallery is a 3D coverflow slider** (modelled on the layout idea of ChungDoi's gallery, own code): the active photo sits flat in the middle, neighbours turn away and shrink on both sides, and it wraps around. Swipe, arrows or arrow keys; gentle autoplay that stops once a guest touches it and is off in the builder preview and for reduced-motion users. Tapping the active photo opens the full-screen viewer.
