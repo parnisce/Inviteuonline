@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import Reveal from '@/components/Reveal'
 import Icon from '@/components/Icon'
-import { TEMPLATES } from '@/data/templates'
+import { TEMPLATE_LIST } from '@/data/templates'
 import TemplateCard from './TemplateCard'
 
 export default function Templates() {
@@ -14,7 +14,7 @@ export default function Templates() {
           <p className="mt-4 text-forest/75">Pick a style, make it yours, and share it as a personal wedding website.</p>
         </Reveal>
         <Reveal stagger className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {TEMPLATES.filter((t) => t.featured).map((t) => <TemplateCard key={t.id} t={t} />)}
+          {TEMPLATE_LIST.filter((t) => t.featured).map((t) => <TemplateCard key={t.id} t={t} />)}
         </Reveal>
         <div className="mt-10 text-center">
           <Link to="/templates" className="inline-flex items-center gap-2 rounded-md bg-forest px-6 py-3 text-sm font-semibold text-warm hover:bg-deep">Browse the template gallery <Icon name="arrow" className="h-4 w-4" /></Link>

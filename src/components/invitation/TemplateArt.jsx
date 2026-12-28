@@ -353,6 +353,98 @@ function OliveSprig({ className, gold, bg }) {
   )
 }
 
+/** Night sky: a soft glow, scattered gold stars and a crescent moon (Midnight Stars). */
+function Midnight({ className, gold, bg }) {
+  const stars = Array.from({ length: 44 }, (_, i) => ({ x: (i * 37 + 11) % 100, y: (i * 53 + 7) % 92, s: 1.5 + ((i * 7) % 4) * 0.9, o: 0.3 + ((i * 13) % 6) * 0.1 }))
+  return (
+    <div className={className}>
+      <div className="absolute inset-0" style={{ background: `radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, ${gold} 16%, ${bg}) 0%, ${bg} 62%)` }} />
+      {stars.map((st, i) => <span key={i} className="absolute rounded-full" style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.s, height: st.s, background: gold, opacity: st.o }} />)}
+      <svg viewBox="0 0 60 60" className="absolute right-[8cqw] top-[7cqw] w-[13cqw] max-w-[5.5rem]" aria-hidden="true"><path d="M38 5A26 26 0 1 0 55 44A21 21 0 1 1 38 5Z" fill={gold} fillOpacity=".9" /></svg>
+      {[[16, 12], [78, 30], [24, 62], [86, 70]].map(([x, y], i) => <svg key={i} viewBox="0 0 20 20" className="absolute w-[3.2cqw] min-w-3 max-w-6" style={{ left: `${x}%`, top: `${y}%` }} aria-hidden="true"><path d="M10 0L12.2 7.8L20 10L12.2 12.2L10 20L7.8 12.2L0 10L7.8 7.8Z" fill={gold} /></svg>)}
+    </div>
+  )
+}
+
+/** A palm frond: a curved rib with paired leaflets. */
+function Frond({ className, fill }) {
+  const pts = Array.from({ length: 11 }, (_, i) => { const t = (i + 1) / 12, u = 1 - t, x = u * u * 8 + 2 * u * t * 70 + t * t * 190, y = u * u * 192 + 2 * u * t * 80 + t * t * 14, a = Math.atan2(2 * u * (80 - 192) + 2 * t * (14 - 80), 2 * u * (70 - 8) + 2 * t * (190 - 70)) * 180 / Math.PI; return { x, y, a, l: 46 - i * 2.6 } })
+  return (
+    <svg viewBox="0 0 200 200" className={className} aria-hidden="true">
+      <path d="M8 192Q70 80 190 14" fill="none" stroke={fill} strokeWidth="2.4" strokeLinecap="round" strokeOpacity=".8" />
+      {pts.map((p, i) => [-1, 1].map((sd) => <path key={`${i}${sd}`} d={`M0 0Q${p.l * 0.5} ${-9 * sd} ${p.l} ${-2 * sd}Q${p.l * 0.5} ${3 * sd} 0 0Z`} fill={fill} fillOpacity={0.5 + (i % 3) * 0.1} transform={`translate(${p.x} ${p.y}) rotate(${p.a + sd * 52})`} />))}
+    </svg>
+  )
+}
+
+function Tropical({ className, accent, gold }) {
+  return (
+    <div className={className}>
+      <div className="absolute inset-0" style={{ background: `radial-gradient(70% 45% at 50% 100%, color-mix(in srgb, ${gold} 22%, transparent), transparent)` }} />
+      <Frond fill={accent} className="absolute -left-[3cqw] -top-[3cqw] w-[min(52cqw,24rem)] -scale-y-100 rotate-[200deg]" />
+      <Frond fill={accent} className="absolute -right-[3cqw] -bottom-[3cqw] w-[min(52cqw,24rem)] rotate-[20deg]" />
+      <Frond fill={accent} className="absolute -right-[6cqw] -top-[4cqw] w-[min(34cqw,15rem)] -scale-x-100 opacity-70" />
+    </div>
+  )
+}
+
+/** Rows of purple lavender sprigs along the bottom edge and a lilac wash (Lavender Fields). */
+function Lavender({ className, accent, gold }) {
+  const sprig = (x, h, k) => (
+    <g key={k}>
+      <path d={`M${x} 150C${x - 2} ${150 - h * 0.5} ${x + 2} ${150 - h * 0.8} ${x} ${150 - h}`} stroke="#7C8F62" strokeWidth="1.4" fill="none" />
+      {Array.from({ length: 9 }, (_, i) => { const y = 150 - h + 4 + i * 6.5, w = 5 - i * 0.28; return <g key={i} fill={i % 2 ? accent : gold}><ellipse cx={x - 3.5} cy={y} rx={w * 0.6} ry={3.6} transform={`rotate(-28 ${x - 3.5} ${y})`} /><ellipse cx={x + 3.5} cy={y + 2} rx={w * 0.6} ry={3.6} transform={`rotate(28 ${x + 3.5} ${y + 2})`} /></g> })}
+    </g>
+  )
+  const xs = [14, 38, 62, 90, 118, 146, 174, 202, 230, 258, 286, 314, 342, 370, 392]
+  return (
+    <div className={className}>
+      <div className="absolute inset-0" style={{ background: `radial-gradient(80% 50% at 50% 0%, color-mix(in srgb, ${gold} 20%, transparent), transparent 70%)` }} />
+      <svg viewBox="0 0 400 150" className="absolute inset-x-0 bottom-0 w-full" aria-hidden="true">{xs.map((x, i) => sprig(x, 70 + ((i * 29) % 46), i))}</svg>
+      <svg viewBox="0 0 400 150" className="absolute inset-x-0 top-0 w-full -scale-y-100 opacity-60" aria-hidden="true">{[20, 70, 140, 260, 330, 380].map((x, i) => sprig(x, 44 + ((i * 17) % 22), i))}</svg>
+    </div>
+  )
+}
+
+/** Black-and-white: a heavy frame, corner crosses and a thick rule (Editorial Mono). */
+function Editorial({ className, gold }) {
+  const cross = (pos) => <svg viewBox="0 0 20 20" className={cls('absolute w-4 @3xl:w-6', pos)} aria-hidden="true"><path d="M10 1V19M1 10H19" stroke={gold} strokeWidth="2" /></svg>
+  return (
+    <div className={className}>
+      <div className="absolute inset-x-[9%] top-[2.1rem] h-[0.5rem] @3xl:top-[2.8rem] @3xl:h-[0.8rem]" style={{ background: gold }} />
+      <div className="absolute inset-x-[9%] top-[2.1rem] mt-[0.8rem] h-px @3xl:top-[2.8rem] @3xl:mt-[1.25rem]" style={{ background: gold }} />
+      {cross('left-6 bottom-6 @3xl:left-10 @3xl:bottom-10')}{cross('right-6 bottom-6 @3xl:right-10 @3xl:bottom-10')}
+    </div>
+  )
+}
+
+/** Overlapping soft blobs of blush, peach, sage and lilac (Watercolor Blush). */
+function Watercolor({ className, accent, gold }) {
+  const blob = (pos, color, o) => <div className={cls('absolute rounded-full blur-3xl', pos)} style={{ background: color, opacity: o }} />
+  return (
+    <div className={className}>
+      {blob('-left-[14cqw] -top-[10cqw] h-[56cqw] w-[56cqw] max-h-[26rem] max-w-[26rem]', accent, 0.34)}
+      {blob('-right-[12cqw] top-[30%] h-[40cqw] w-[40cqw] max-h-[20rem] max-w-[20rem]', '#BFD4C0', 0.5)}
+      {blob('-bottom-[14cqw] -right-[8cqw] h-[56cqw] w-[56cqw] max-h-[26rem] max-w-[26rem]', gold, 0.3)}
+      {blob('-bottom-[10cqw] left-[4cqw] h-[34cqw] w-[34cqw] max-h-[16rem] max-w-[16rem]', '#D9C5E6', 0.45)}
+    </div>
+  )
+}
+
+/** Fallen leaves in rust, mustard and olive clustered in two corners (Autumn Harvest). */
+function FallenLeaf({ x, y, r, s, c }) {
+  return <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}><path d="M0 0C10 -16 30 -18 44 -4C32 12 12 14 0 0Z" fill={c} /><path d="M2 0C16 -4 30 -4 42 -4" stroke="rgba(0,0,0,.22)" strokeWidth="1.2" fill="none" /></g>
+}
+function Autumn({ className, accent, gold }) {
+  const cols = [accent, gold, '#7C7A3A', '#A8421F', '#D6A24A']
+  const cluster = (key) => (
+    <svg key={key} viewBox="0 0 200 200" className={key ? 'absolute -bottom-[2cqw] -right-[2cqw] w-[min(46cqw,20rem)] rotate-180' : 'absolute -left-[2cqw] -top-[2cqw] w-[min(46cqw,20rem)]'} aria-hidden="true">
+      {[[18, 40, 20, 1.5], [70, 24, 60, 1.2], [26, 100, -30, 1.3], [96, 64, 25, 0.95], [60, 130, 40, 1.05], [128, 18, 80, 0.85], [10, 158, -10, 0.9], [112, 112, 55, 0.7]].map(([x, y, r, sc], i) => <FallenLeaf key={i} x={x} y={y} r={r} s={sc} c={cols[i % cols.length]} />)}
+    </svg>
+  )
+  return <div className={className}>{cluster(0)}{cluster(1)}</div>
+}
+
 export function Backdrop({ id, bg, accent, gold, className = '' }) {
   const u = useUid()
   const corner = 'pointer-events-none absolute -z-10'
@@ -368,10 +460,16 @@ export function Backdrop({ id, bg, accent, gold, className = '' }) {
   else if (id === 'boho') body = <BohoArches accent={accent} gold={gold} className={cls(corner, 'bottom-0 left-1/2 w-[min(84cqw,36rem)] -translate-x-1/2')} />
   else if (id === 'sand') body = <OliveSprig gold={gold} bg={bg} className={cls(corner, 'left-1/2 top-[-0.85rem] w-[7rem] -translate-x-1/2 @3xl:top-[-0.4rem] @3xl:w-[9rem]')} />
   else if (id === 'modern') body = <><MountainScene className={cls(corner, 'inset-0 h-full w-full')} /><CoupleSilhouette className={cls(corner, 'bottom-0 left-1/2 h-[min(19rem,46%)] w-auto -translate-x-1/2')} /></>
+  else if (id === 'midnight') body = <Midnight gold={gold} bg={bg} className={cls(corner, 'inset-0')} />
+  else if (id === 'tropical') body = <Tropical accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
+  else if (id === 'lavender') body = <Lavender accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
+  else if (id === 'editorial') body = <Editorial gold={gold} className={cls(corner, 'inset-0')} />
+  else if (id === 'watercolor') body = <Watercolor accent={accent} gold={gold} className={cls(corner, 'inset-0 overflow-hidden')} />
+  else if (id === 'autumn') body = <Autumn accent={accent} gold={gold} className={cls(corner, 'inset-0')} />
   const t = TEMPLATE_FRAME[id]
   return <div className={cls('pointer-events-none absolute inset-0 -z-20', className)} aria-hidden="true"><div className="absolute inset-0 -z-30" style={{ background: bg }} />{body}{t && <Frame kind={t} gold={gold} />}</div>
 }
-const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval', green: 'double', sand: 'thin' }
+const TEMPLATE_FRAME = { floral: 'round', classic: 'double', luxury: 'arch', botanical: 'oval', green: 'double', sand: 'thin', midnight: 'thin', editorial: 'double', watercolor: 'round' }
 
 /** Small ornamental divider (line · ornament · line). */
 export function Ornament({ id, accent, className = '' }) {
@@ -387,12 +485,13 @@ export function Ornament({ id, accent, className = '' }) {
 }
 
 /** Gently falling petals / sparkles drawn with CSS. */
+const DRIFT_COLOR = { floral: '#F3B6BA', brown: '#CDB48C', lavender: '#C9B3E6', watercolor: '#F2B8B5', autumn: '#C26A3A' }
 export function Drift({ id, accent }) {
-  const kind = id === 'luxury' ? 'spark' : id === 'floral' || id === 'botanical' || id === 'brown' ? 'petal' : null
+  const kind = id === 'luxury' || id === 'midnight' ? 'spark' : ['floral', 'botanical', 'brown', 'lavender', 'watercolor', 'autumn'].includes(id) ? 'petal' : null
   if (!kind) return null
   return (
     <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-      {Array.from({ length: 12 }, (_, i) => <span key={i} className={`ea-drift ea-drift-${kind}`} style={{ left: `${(i * 8.3 + 4) % 100}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${11 + (i % 5) * 2.2}s`, background: kind === 'spark' ? '#E2C27D' : id === 'floral' ? '#F3B6BA' : id === 'brown' ? '#CDB48C' : accent, '--s': `${0.6 + (i % 4) * 0.25}` }} />)}
+      {Array.from({ length: 12 }, (_, i) => <span key={i} className={`ea-drift ea-drift-${kind}`} style={{ left: `${(i * 8.3 + 4) % 100}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${11 + (i % 5) * 2.2}s`, background: kind === 'spark' ? '#E2C27D' : DRIFT_COLOR[id] ?? accent, '--s': `${0.6 + (i % 4) * 0.25}` }} />)}
     </div>
   )
 }

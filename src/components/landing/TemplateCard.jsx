@@ -30,6 +30,7 @@ export default function TemplateCard({ t }) {
         <div>
           <h3 className="font-display text-xl font-semibold text-forest">{t.name}</h3>
           <p className="text-xs text-forest/65">{t.blurb}</p>
+          {t.colours?.length > 1 && <div className="mt-2 flex items-center gap-1.5" aria-label="Colour options">{t.colours.map((c) => <Link key={c.id} to={`/templates/preview/${c.id}`} title={`${c.colour} version`} aria-label={`Preview the ${c.colour} version`} className="h-4 w-4 rounded-full border border-forest/20 transition hover:scale-125" style={{ background: `linear-gradient(135deg, ${c.bg} 50%, ${c.accent} 50%)` }} />)}</div>}
         </div>
         <Link to={`/templates/preview/${t.id}`} className="shrink-0 rounded-md border border-forest/25 px-3 py-1.5 text-xs font-semibold text-forest transition hover:bg-forest hover:text-warm">View Template</Link>
       </div>

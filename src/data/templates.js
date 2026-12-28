@@ -38,7 +38,21 @@ export const TEMPLATES = [
   { id: 'classic', name: 'Classic Gold', blurb: 'Ornate gold flourishes and calligraphy.', bg: '#FBF7EE', ink: '#2B2420', accent: '#B98F3E', gold: '#C5A15B', font: 'script', names: 'script', frame: 'double', emblem: 'fleur', btn: 'solid', style: 'Classic and Elegant', colour: 'Gold', season: 'Winter' },
   { id: 'luxury', name: 'Luxury Dark', blurb: 'Green marble veined with gold, under an arch.', bg: '#0B261F', ink: '#F8F5EE', accent: '#D4B26A', gold: '#D4B26A', font: 'serif', names: 'caps', frame: 'arch', emblem: 'rings', btn: 'solid', style: 'Luxury', colour: 'Green', season: 'Winter', featured: true },
   { id: 'botanical', name: 'Botanical Garden', blurb: 'Hand-painted leaves wrapped around an arch.', bg: '#F3F5EC', ink: '#1F4D38', accent: '#5E8A5A', gold: '#C5A15B', font: 'script', names: 'script', frame: 'oval', emblem: null, btn: 'solid', style: 'Botanical Greenery', colour: 'Green', season: 'Spring', badge: 'Most loved' },
+  { id: 'midnight', name: 'Midnight Stars', blurb: 'A deep navy sky of gold stars and a crescent moon.', bg: '#0F1B33', ink: '#F4EEDC', accent: '#D8B968', gold: '#D8B968', font: 'serif', names: 'caps', frame: null, emblem: 'rings', btn: 'solid', cover: 'envelope', style: 'Luxury', colour: 'Blue', season: 'Winter', badge: 'New', featured: true },
+  { id: 'tropical', name: 'Tropical Palms', blurb: 'Palm fronds and a warm island glow.', bg: '#F6F3E4', ink: '#1E4A3A', accent: '#2F7A57', gold: '#D9A441', font: 'serif', names: 'italic', frame: null, emblem: null, btn: 'solid', style: 'Beach', colour: 'Green', season: 'Summer', badge: 'New' },
+  { id: 'lavender', name: 'Lavender Fields', blurb: 'Purple sprigs and a soft lilac wash.', bg: '#F5F1F8', ink: '#3E2F55', accent: '#7B63A8', gold: '#B89AD0', font: 'italic', names: 'italic', frame: null, emblem: null, btn: 'solid', style: 'Floral', colour: 'Purple', season: 'Spring', badge: 'New' },
+  { id: 'editorial', name: 'Editorial Mono', blurb: 'Black and white, bold lines and magazine-cover type.', bg: '#F3F1EC', ink: '#121212', accent: '#121212', gold: '#121212', font: 'serif', names: 'caps', frame: null, emblem: null, btn: 'outline', style: 'Modern', colour: 'Black', season: 'Fall', badge: 'New' },
+  { id: 'watercolor', name: 'Watercolor Blush', blurb: 'Soft blush, peach and sage washes in a rounded frame.', bg: '#FDF6F2', ink: '#5A3B3B', accent: '#C9777E', gold: '#C9A06A', font: 'italic', names: 'script', frame: null, emblem: null, btn: 'solid', style: 'Floral', colour: 'Peach', season: 'Spring', badge: 'New' },
+  { id: 'autumn', name: 'Autumn Harvest', blurb: 'Rust and mustard leaves drifting down.', bg: '#F7EBDD', ink: '#4B2A1B', accent: '#B4532A', gold: '#C98A2B', font: 'serif', names: 'serif', frame: null, emblem: null, btn: 'solid', style: 'Rustic', colour: 'Orange', season: 'Fall', badge: 'New' },
 ].map((t) => ({ art: t.id, cover: false, badge: null, featured: false, ...t }))
 
-const uniq = (k) => [...new Set(TEMPLATES.map((t) => t[k]))].sort()
-export const FILTERS = { style: uniq('style'), colour: uniq('colour'), season: ['Spring', 'Summer', 'Fall', 'Winter'] }
+/**
+ * One entry per design. Colour variants (variantOf) stay in TEMPLATES so invitations that already use them keep working,
+ * but they are offered as colour options of their design rather than as separate, near-identical templates.
+ */
+export const TEMPLATE_LIST = TEMPLATES.filter((t) => !t.variantOf).map((t) => ({ ...t, colours: [t, ...TEMPLATES.filter((v) => v.variantOf === t.id)] }))
+export const familyOf = (id) => { const t = TEMPLATES.find((x) => x.id === id); return t?.variantOf ?? t?.id ?? id }
+export const coloursOf = (id) => TEMPLATE_LIST.find((t) => t.id === familyOf(id))?.colours ?? []
+
+const uniq = (k) => [...new Set(TEMPLATE_LIST.flatMap((t) => t.colours.map((c) => c[k])))].sort()
+export const FILTERS = { style: [...new Set(TEMPLATE_LIST.map((t) => t.style))].sort(), colour: uniq('colour'), season: ['Spring', 'Summer', 'Fall', 'Winter'] }
