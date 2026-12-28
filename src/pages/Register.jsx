@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthLayout from '@/components/auth/AuthLayout'
 import Field from '@/components/auth/Field'
 import { Banner, SocialButtons, SubmitButton } from '@/components/auth/ui'
 import { supabase } from '@/lib/supabase'
+import Turnstile, { TURNSTILE_KEY, CAPTCHA_NEEDED } from '@/components/auth/Turnstile'
 import { EMAIL_RE, OAUTH, friendlyAuthError, homeFor, setRemember } from '@/lib/auth'
+import { useSeo } from '@/lib/useSeo'
 
 const STRENGTH_LABEL = ['', 'Weak', 'Fair', 'Good', 'Strong']
 const STRENGTH_BAR = ['', 'bg-clay', 'bg-golddeep', 'bg-gold', 'bg-forest']
@@ -19,6 +21,7 @@ function strengthOf(pw) {
 }
 
 export default function Register() {
+  useSeo({ title: 'Create account · EverAfter' })
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [values, setValues] = useState({ first: '', last: '', email: '', password: '', confirm: '', terms: false })
@@ -27,8 +30,10 @@ export default function Register() {
   const [banner, setBanner] = useState(null)
   const [sentTo, setSentTo] = useState(null)
   const [resent, setResent] = useState(false)
+  const [captcha, setCaptcha] = useState(null)
+  const [captchaRun, setCaptchaRun] = useState(0)
+  const captchaProblem = () => setBanner('The security check could not load. Turn off any content blocker for this site, or try another browser.')
 
-  useEffect(() => { document.title = 'Create account · EverAfter' }, [])
   const strength = strengthOf(values.password)
   const set = (key) => (e) => {
     setValues((v) => ({ ...v, [key]: e.target.value }))
@@ -48,6 +53,7 @@ export default function Register() {
     if (!values.terms) next.terms = 'Please accept the Terms and Privacy Policy to continue.'
     setErrors(next)
     if (Object.keys(next).length) return
+    if (TURNSTILE_KEY && !captcha) return setBanner(CAPTCHA_NEEDED)
 
     setStatus('submitting')
     const { data, error } = await supabase.auth.signUp({
@@ -56,9 +62,11 @@ export default function Register() {
       options: {
         data: { first_name: values.first.trim(), last_name: values.last.trim(), full_name: `${values.first.trim()} ${values.last.trim()}`, plan_interest: params.get('plan') || undefined },
         emailRedirectTo: `${window.location.origin}/auth/callback`,
+        captchaToken: TURNSTILE_KEY ? captcha : undefined,
       },
     })
     setStatus('idle')
+    setCaptcha(null); setCaptchaRun((n) => n + 1)
     if (error) {
       if (/password/i.test(error.message || '') && /weak|short|least/i.test(error.message || '')) setErrors((err) => ({ ...err, password: friendlyAuthError('', 'weak') }))
       else setBanner(friendlyAuthError(error.code, error.message))
@@ -76,9 +84,11 @@ export default function Register() {
 
   const onResend = async () => {
     setBanner(null)
+    if (TURNSTILE_KEY && !captcha) return setBanner(CAPTCHA_NEEDED)
     setStatus('resending')
-    const { error } = await supabase.auth.resend({ type: 'signup', email: sentTo, options: { emailRedirectTo: `${window.location.origin}/auth/callback` } })
+    const { error } = await supabase.auth.resend({ type: 'signup', email: sentTo, options: { emailRedirectTo: `${window.location.origin}/auth/callback`, captchaToken: TURNSTILE_KEY ? captcha : undefined } })
     setStatus('confirm-email')
+    setCaptcha(null); setCaptchaRun((n) => n + 1)
     if (error) setBanner(friendlyAuthError(error.code, error.message))
     else setResent(true)
   }
@@ -96,6 +106,7 @@ export default function Register() {
         <h1 className="text-center font-display text-4xl font-semibold text-forest">Check your inbox</h1>
         <p className="mt-4 text-center text-sm leading-relaxed text-forest/80">We sent a verification link to <strong>{sentTo}</strong>. Open it on this device to activate your account.</p>
         <div className="mt-6 space-y-3">
+          <Turnstile onToken={setCaptcha} resetKey={captchaRun} onProblem={captchaProblem} />
           <Banner>{banner}</Banner>
           {resent && <Banner kind="ok">Another email is on its way.</Banner>}
           <button type="button" onClick={onResend} disabled={status === 'resending'} className="w-full rounded-md border border-line bg-warm px-4 py-3 text-sm font-semibold text-forest hover:border-forest disabled:opacity-60">{status === 'resending' ? 'Sending…' : 'Resend verification email'}</button>
@@ -131,6 +142,7 @@ export default function Register() {
           </label>
           {errors.terms && <p role="alert" className="mt-1.5 text-xs font-medium text-clay">{errors.terms}</p>}
         </div>
+        <Turnstile onToken={setCaptcha} resetKey={captchaRun} onProblem={captchaProblem} />
         <Banner>{banner}</Banner>
         <SubmitButton busy={status === 'submitting'} busyText="Creating account…">Create Account</SubmitButton>
         <SocialButtons enabled={OAUTH} busy={status === 'submitting'} onProvider={onProvider} />

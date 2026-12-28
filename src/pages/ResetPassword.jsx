@@ -5,8 +5,10 @@ import gsap from 'gsap'
 import AuthLayout from '@/components/auth/AuthLayout'
 import Field from '@/components/auth/Field'
 import { supabase } from '@/lib/supabase'
+import { useSeo } from '@/lib/useSeo'
 
 export default function ResetPassword() {
+  useSeo({ title: 'Choose a new password · EverAfter' })
   const root = useRef(null)
   const [values, setValues] = useState({ password: '', confirm: '' })
   const [errors, setErrors] = useState({})
@@ -14,10 +16,6 @@ export default function ResetPassword() {
   // checking: reading the session · ready: recovery session present ·
   // expired: opened the page without a recovery session · submitting · done
   const [status, setStatus] = useState('checking')
-
-  useEffect(() => {
-    document.title = 'Choose a new password · EverAfter'
-  }, [])
 
   useGSAP(
     () => {

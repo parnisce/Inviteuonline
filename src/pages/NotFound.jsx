@@ -1,13 +1,9 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import PublicLayout from '@/components/landing/PublicLayout'
+import { useSeo } from '@/lib/useSeo'
 
 export default function NotFound() {
-  useEffect(() => {
-    document.title = 'Page not found · EverAfter'
-    const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m)
-    return () => m.remove()
-  }, [])
+  useSeo({ title: 'Page not found · EverAfter' })
   return (
     <PublicLayout>
       <section className="mx-auto max-w-2xl px-5 py-28 text-center">

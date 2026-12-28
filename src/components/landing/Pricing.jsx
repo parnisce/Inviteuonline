@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Reveal from '@/components/Reveal'
 import Icon from '@/components/Icon'
 import { supabase } from '@/lib/supabase'
+import { SITE } from '@/lib/site'
 
 // Development-only fallback so the page is reviewable before the migration is run.
 // Never shown in production builds; production reads only from the `plans` table.
@@ -55,6 +56,22 @@ export default function Pricing() {
   const [annual, setAnnual] = useState(false)
   const { plans, loading, error, isDevData } = usePlans()
   const names = Object.fromEntries(plans.map((p) => [p.id, p.name]))
+
+  // Real prices for search engines, straight from the plans table (never for the development sample data).
+  useEffect(() => {
+    if (isDevData || !plans.length) return undefined
+    const tag = document.createElement('script')
+    tag.type = 'application/ld+json'; tag.id = 'ld-plans'
+    tag.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': plans.map((p) => ({
+      '@type': 'SoftwareApplication', name: `EverAfter ${p.name}`, description: p.tagline || undefined, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web',
+      offers: [['monthly', p.monthly_price, 'P1M'], ['annual', p.annual_price, 'P1Y']].filter(([, price]) => Number(price) > 0).map(([k, price, period]) => ({
+        '@type': 'Offer', name: `${p.name} (${k})`, price: Number(price), priceCurrency: 'PHP', url: `${SITE.url}/pricing`, availability: 'https://schema.org/InStock',
+        priceSpecification: { '@type': 'UnitPriceSpecification', price: Number(price), priceCurrency: 'PHP', billingDuration: period, unitCode: period === 'P1M' ? 'MON' : 'ANN' },
+      })),
+    })) })
+    document.head.appendChild(tag)
+    return () => tag.remove()
+  }, [plans, isDevData])
 
   return (
     <section id="pricing" className="bg-ivory py-24">

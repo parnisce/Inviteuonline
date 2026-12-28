@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PublicLayout from '@/components/landing/PublicLayout'
 import { TemplatePreview } from '@/components/landing/TemplateCard'
 import { FILTERS, TEMPLATE_LIST } from '@/data/templates'
+import { useSeo } from '@/lib/useSeo'
 
 const BADGE = { 'Most loved': 'bg-rose-50 text-rose-700 border-rose-200', New: 'bg-sage text-forest border-forest/20', Hot: 'bg-amber-50 text-amber-800 border-amber-200' }
 
@@ -17,7 +18,7 @@ function Select({ label, value, onChange, options }) {
 }
 
 export default function TemplatesPage() {
-  useEffect(() => { document.title = 'Invitation Templates · EverAfter' }, [])
+  useSeo('/templates')
   const [f, setF] = useState({ style: '', colour: '', season: '' })
   const list = useMemo(() => TEMPLATE_LIST.filter((t) => (!f.style || t.style === f.style) && (!f.colour || t.colours.some((c) => c.colour === f.colour)) && (!f.season || t.colours.some((c) => c.season === f.season))), [f])
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))

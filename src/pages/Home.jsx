@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import PublicLayout from '@/components/landing/PublicLayout'
 import Hero from '@/components/landing/Hero'
 import Features from '@/components/landing/Features'
@@ -11,9 +10,10 @@ import Testimonials from '@/components/landing/Testimonials'
 import { SITE } from '@/lib/site'
 import FAQ from '@/components/landing/FAQ'
 import CTA from '@/components/landing/CTA'
+import { useSeo } from '@/lib/useSeo'
 
 export default function Home() {
-  useEffect(() => { document.title = 'EverAfter · Your Wedding. Beautifully Organized.' }, [])
+  useSeo('/')
   return (
     <PublicLayout>
       <Hero /><Features /><HowItWorks /><Templates /><DashboardPreview /><QRSection />

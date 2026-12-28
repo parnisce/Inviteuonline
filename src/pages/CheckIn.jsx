@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import Brand from '@/components/Brand'
 import { supabase } from '@/lib/supabase'
 import { signOut } from '@/lib/auth'
+import { useSeo } from '@/lib/useSeo'
 
 const parseToken = (raw) => { const m = String(raw).trim().match(/^EA1:([a-f0-9]{32})$/i) ?? String(raw).trim().match(/^([a-f0-9]{32})$/i); return m ? m[1].toLowerCase() : null }
 
 /** Mobile-first QR check-in. Authorization + duplicate prevention happen in lookup_pass / check_in_guest (database). */
 export default function CheckIn() {
+  useSeo({ title: 'Check-in · EverAfter' })
   const navigate = useNavigate()
   const [pass, setPass] = useState(null)
   const [token, setToken] = useState(null)
@@ -16,7 +18,6 @@ export default function CheckIn() {
   const [scanning, setScanning] = useState(false)
   const [manual, setManual] = useState('')
   const scanner = useRef(null)
-  useEffect(() => { document.title = 'Check-in · EverAfter' }, [])
 
   const stop = useCallback(async () => { try { if (scanner.current?.isScanning) await scanner.current.stop() } catch { /* already stopped */ } setScanning(false) }, [])
   useEffect(() => () => { stop() }, [stop])

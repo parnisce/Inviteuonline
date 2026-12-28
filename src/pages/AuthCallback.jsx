@@ -4,9 +4,11 @@ import AuthLayout from '@/components/auth/AuthLayout'
 import { Banner, Spinner } from '@/components/auth/ui'
 import { supabase } from '@/lib/supabase'
 import { homeFor } from '@/lib/auth'
+import { useSeo } from '@/lib/useSeo'
 
 /** Landing page for email-verification and OAuth redirects. Also serves /go (role redirect). */
 export default function AuthCallback() {
+  useSeo({ title: 'Signing in · EverAfter' })
   const navigate = useNavigate()
   const [failed, setFailed] = useState(false)
 

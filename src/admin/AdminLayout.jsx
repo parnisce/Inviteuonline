@@ -5,6 +5,7 @@ import Icon from '@/components/Icon'
 import useRole from '@/lib/useRole'
 import { signOut } from '@/lib/auth'
 import { ToastProvider } from './ui'
+import { useSeo } from '@/lib/useSeo'
 
 export const NAV = [
   ['', 'Overview'], ['clients', 'Clients / Couples'], ['weddings', 'Weddings'], ['subscriptions', 'Subscriptions'],
@@ -14,6 +15,7 @@ export const NAV = [
 ]
 
 export default function AdminLayout() {
+  useSeo({})
   const [open, setOpen] = useState(false)
   const { user } = useRole()
   const navigate = useNavigate()

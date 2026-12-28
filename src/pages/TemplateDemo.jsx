@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import InvitationView from '@/components/InvitationView'
 import { TEMPLATES } from '@/data/templates'
 import { sampleInvitation } from '@/data/sampleInvitation'
+import { useSeo } from '@/lib/useSeo'
 
 const identity = (p) => p
 const OPENING = [['default', 'Template default'], ['envelope', 'Envelope'], ['card', 'Card'], ['none', 'No cover']]
 
 /** Public, read-only demo of one template filled with sample content (nothing here is saved or sent). */
 export default function TemplateDemo() {
+  useSeo(t ? `/templates/preview/${t.id}` : { title: 'Template not found · EverAfter' })
   const { id } = useParams()
   const t = TEMPLATES.find((x) => x.id === id)
   const nav = useNavigate()
   const [q, setQ] = useSearchParams()
   const [device, setDevice] = useState('phone')
   const cover = ['envelope', 'card', 'none'].includes(q.get('cover')) ? q.get('cover') : 'default'
-  useEffect(() => { if (t) document.title = `${t.name} · Template preview · EverAfter` }, [t])
   const data = useMemo(() => (t ? sampleInvitation(t, { cover: cover === 'default' ? undefined : cover }) : null), [t, cover])
   if (!t) return <Navigate to="/templates" replace />
   const seg = (on) => `rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${on ? 'bg-forest text-warm' : 'text-forest hover:bg-sage'}`

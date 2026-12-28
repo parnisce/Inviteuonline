@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Brand from '@/components/Brand'
 import { supabase } from '@/lib/supabase'
@@ -6,11 +5,12 @@ import useAsync, { unwrap } from '@/admin/useAsync'
 import { Card, Empty, ErrorBox, Loading } from '@/admin/ui'
 import { signOut } from '@/lib/auth'
 import { dateFmt } from '@/admin/fmt'
+import { useSeo } from '@/lib/useSeo'
 
 /** Coordinator workspace: the weddings they've been invited to (read access enforced by RLS). */
 export default function Coordinator() {
+  useSeo({ title: 'Coordinator · EverAfter' })
   const navigate = useNavigate()
-  useEffect(() => { document.title = 'Coordinator · EverAfter' }, [])
   const { data, error, loading, reload } = useAsync(async () => {
     const m = unwrap(await supabase.from('wedding_members').select('wedding:weddings(id,couple_name,wedding_date,venue)').eq('role', 'coordinator'))
     return Promise.all(m.filter((x) => x.wedding).map(async ({ wedding }) => {
