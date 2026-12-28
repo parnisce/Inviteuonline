@@ -1,9 +1,11 @@
-import { Link } from 'react-router-dom'
 import { addDays, addHours, format, getDay, getDaysInMonth, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Backdrop, Drift, DriedSprig, Emblem, MonogramMark, Names, Ornament, PeonySpray, Polaroid, ScheduleIcon, initialsOf, onColor, scheduleIconKind } from '@/components/invitation/TemplateArt'
 import EnvelopeCover from '@/components/invitation/EnvelopeCover'
+import GuestbookPanel from '@/components/invitation/GuestbookPanel'
+import Modal from '@/components/invitation/Modal'
+import RsvpForm from '@/components/invitation/RsvpForm'
 import { TEMPLATES } from '@/data/templates'
 
 export const FONTS = { serif: 'font-display', script: 'font-display italic', sans: 'font-sans', calligraphy: 'font-script' }
@@ -401,6 +403,8 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const coverStyle = c.cover_style === 'envelope' || c.cover_style === 'card' ? c.cover_style : base.cover === 'envelope' ? 'envelope' : 'card'
   const [opened, setOpened] = useState(false)
   const [reopened, setReopened] = useState(false)
+  const [dlg, setDlg] = useState(null)
+  const closeDlg = useCallback(() => setDlg(null), [])
   const music = useMusic(musicSrc, !preview && !coverOn)
   const overlay = Math.min(80, Math.max(0, Number(c.hero_overlay ?? 38))) / 100
   const banner = base.banner === true
@@ -422,7 +426,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
   const btnFg = heroImg ? '#0B261F' : base.btn === 'outline' ? ink : onColor(accent)
   const btnCls = 'inline-block rounded-full px-8 py-2.5 text-sm font-semibold uppercase tracking-[0.22em] @3xl:px-12 @3xl:py-3.5 @3xl:text-base'
   const btnStyle = { background: btnBg, color: btnFg, border: base.btn === 'outline' && !heroImg ? `1.5px solid ${ink}` : '1.5px solid transparent', boxShadow: base.btn === 'outline' || heroImg ? undefined : '0 6px 18px -8px rgba(0,0,0,.35)' }
-  const cta = (to, label) => (preview || demo ? <span className={btnCls} style={btnStyle}>{label}</span> : <Link to={to} className={`${btnCls} transition hover:scale-105`} style={btnStyle}>{label}</Link>)
+  const cta = (which, label) => <button type="button" onClick={() => setDlg(which)} aria-haspopup="dialog" className={`${btnCls} cursor-pointer transition hover:scale-105`} style={btnStyle}>{label}</button>
   const topAligned = art === 'modern' && !heroImg
   const open = () => { setOpened(true); setReopened(false); music.start() }
   if (coverOn && !opened && coverStyle === 'envelope') return <EnvelopeCover art={art} bg={bg} ink={ink} accent={accent} gold={gold} nameKind={nameKind} couple={data.couple_name} monoText={monoText} preview={preview} reopened={reopened} onOpen={open} />
@@ -445,7 +449,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {date && <p className={`${anim ? 'ea-rise' : ''} text-sm font-medium uppercase tracking-[0.28em] @3xl:text-xl`} style={{ '--d': '0.7s' }}>{date}</p>}
             {data.venue && <p className={`${anim ? 'ea-rise' : ''} mt-2 text-sm opacity-85 @3xl:text-lg`} style={{ '--d': '0.85s' }}>{data.venue}</p>}
             {polaroidImg && <div className={`${anim ? 'ea-rise' : ''} mt-10 w-full @3xl:mt-14`} style={{ '--d': '0.95s' }}><Polaroid src={polaroidImg} /></div>}
-            {data.rsvp_open && <div className={`${anim ? 'ea-rise' : ''} mt-8 @3xl:mt-11`} style={{ '--d': '1s' }}>{cta(`/w/${data.slug}/rsvp`, 'RSVP')}</div>}
+            {data.rsvp_open && <div className={`${anim ? 'ea-rise' : ''} mt-8 @3xl:mt-11`} style={{ '--d': '1s' }}>{cta('rsvp', 'RSVP')}</div>}
             {!topAligned && !polaroidImg && <div className={`${anim ? 'ea-fade' : ''} absolute inset-x-0 bottom-6 flex justify-center @3xl:bottom-9`} style={{ '--d': '1.6s' }} aria-hidden="true"><svg className={`h-6 w-6 ${anim ? 'ea-bob' : ''}`} viewBox="0 0 24 24" fill="none" stroke={heroAccent} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></div>}
           </div>
         </header>
@@ -463,11 +467,13 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {c.gift_info && <Section title="Gifts" {...sec} delay={0.08}><p className="whitespace-pre-line">{c.gift_info}</p></Section>}
             {faq.length > 0 && <Section title="Questions & Answers" full {...sec}><Faq items={faq} accent={accent} /></Section>}
             {live && <Section title="Live Stream" full {...sec}><p>{c.livestream_note ? String(c.livestream_note) : "Can't make it in person? Join us online."}</p><a href={live} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block rounded-full border px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] transition hover:opacity-80 @3xl:text-sm" style={{ borderColor: accent, color: accent }}>Watch live</a></Section>}
-            {data.rsvp_open && <Section title="RSVP" full {...sec}><p className="font-display text-2xl @3xl:text-3xl">Be our guest</p><p className="mt-2">{deadline && !Number.isNaN(deadline.getTime()) ? `Kindly respond by ${format(deadline, 'MMMM d, yyyy')}.` : "We can't wait to celebrate with you."}</p><div className="mt-5">{preview || demo ? <span className={btnCls} style={{ background: accent, color: onColor(accent) }}>RSVP</span> : <Link to={`/w/${data.slug}/rsvp`} className={`${btnCls} transition hover:scale-105`} style={{ background: accent, color: onColor(accent) }}>RSVP</Link>}</div></Section>}
-            {(data.guestbook || data.photos) && !preview && <Section title="Memories" full {...sec}><Link to={`/w/${data.slug}/memories`} className="underline" style={{ color: accent }}>{data.guestbook ? 'Sign our guestbook' : 'Share your photos'}</Link></Section>}
+            {data.rsvp_open && <Section title="RSVP" full {...sec}><p className="font-display text-2xl @3xl:text-3xl">Be our guest</p><p className="mt-2">{deadline && !Number.isNaN(deadline.getTime()) ? `Kindly respond by ${format(deadline, 'MMMM d, yyyy')}.` : "We can't wait to celebrate with you."}</p><div className="mt-5"><button type="button" onClick={() => setDlg('rsvp')} aria-haspopup="dialog" className={`${btnCls} cursor-pointer transition hover:scale-105`} style={{ background: accent, color: onColor(accent) }}>RSVP</button></div></Section>}
+            {(data.guestbook || data.photos) && <Section title="Memories" full {...sec}><p className="mx-auto max-w-md">{data.guestbook ? 'Leave us a wish, a memory or a message for our day.' : 'Share your photos from our day.'}</p><div className="mt-5"><button type="button" onClick={() => setDlg('guestbook')} aria-haspopup="dialog" className={`${btnCls} cursor-pointer transition hover:scale-105`} style={{ background: accent, color: onColor(accent) }}>{data.guestbook ? 'Sign our guestbook' : 'Share your photos'}</button></div></Section>}
           </div>
         </div>
         <footer className="px-6 pb-10 pt-4 text-center @3xl:pb-14"><Ornament id={art} accent={gold} className="mb-4 opacity-70" />{coverOn && coverStyle === 'envelope' && <button type="button" onClick={() => { setReopened(true); setOpened(false) }} className="mb-4 text-sm underline underline-offset-4 opacity-80 transition hover:opacity-100" style={{ color: accent }}>Open the envelope again</button>}<p className="text-[0.65rem] uppercase tracking-[0.3em] opacity-60 @3xl:text-xs">Made with EverAfter</p></footer>
+        <Modal open={dlg === 'rsvp'} onClose={closeDlg} kicker="RSVP" title={data.couple_name} accent={accent}><RsvpForm slug={data.slug} data={data} accent={accent} preview={preview || demo} onClose={closeDlg} /></Modal>
+        <Modal open={dlg === 'guestbook'} onClose={closeDlg} kicker="Guestbook" title={data.guestbook ? 'Sign our guestbook' : 'Share your photos'} accent={accent}><GuestbookPanel slug={data.slug} data={data} accent={accent} preview={preview || demo} /></Modal>
         {musicSrc && <MusicButton playing={music.playing} onClick={music.toggle} title={c.music_title} bg={bg} accent={accent} />}
       </article>
     </div>
