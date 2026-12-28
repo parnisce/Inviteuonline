@@ -65,22 +65,23 @@ function Section({ title, children, full, accent, id, anim, delay, banner, bold 
 }
 
 /** One venue: name, address, time, date block, embedded Google map and a directions link. */
-function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single }) {
+function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single, inHero }) {
   const day = parseDay(ev.date) ?? parseDay(fallbackDate)
   const time = fmtTime(ev.time)
   const q = mapQuery(ev)
   const link = safeUrl(ev.map_url) ?? (q ? mapDirections(q) : null)
   const embedQ = useDebounced(q, 700)
+  if (inHero && !embedQ && !link) return null
   return (
     <Reveal on={anim} delay={delay} className={single ? '@3xl:basis-[min(100%,42rem)]' : '@3xl:basis-[calc(50%-0.75rem)]'}>
       <section className="flex h-full flex-col rounded-2xl border px-5 py-7 text-center @3xl:px-8 @3xl:py-9" style={hairline}>
         <Heading title={ev.title || 'Venue'} accent={accent} id={id} banner={banner} />
-        {ev.venue && <p className="mt-5 font-display text-2xl leading-tight @3xl:text-3xl">{ev.venue}</p>}
-        {ev.address && <p className="mt-1 text-sm opacity-75 @3xl:text-base">{ev.address}</p>}
-        {time && <p className="mt-3 text-xs font-medium uppercase tracking-[0.25em] opacity-70 @3xl:text-sm">At {time}</p>}
-        {ev.note && <p className="mx-auto mt-3 max-w-sm text-sm italic opacity-80 @3xl:text-base">{String(ev.note)}</p>}
-        {ev.attire && <p className="mt-2 text-xs uppercase tracking-[0.18em] opacity-70 @3xl:text-sm">Attire: {String(ev.attire)}</p>}
-        {day && <>
+        {!inHero && ev.venue && <p className="mt-5 font-display text-2xl leading-tight @3xl:text-3xl">{ev.venue}</p>}
+        {!inHero && ev.address && <p className="mt-1 text-sm opacity-75 @3xl:text-base">{ev.address}</p>}
+        {!inHero && time && <p className="mt-3 text-xs font-medium uppercase tracking-[0.25em] opacity-70 @3xl:text-sm">At {time}</p>}
+        {!inHero && ev.note && <p className="mx-auto mt-3 max-w-sm text-sm italic opacity-80 @3xl:text-base">{String(ev.note)}</p>}
+        {!inHero && ev.attire && <p className="mt-2 text-xs uppercase tracking-[0.18em] opacity-70 @3xl:text-sm">Attire: {String(ev.attire)}</p>}
+        {!inHero && day && <>
           <div className="mt-4 flex items-center justify-center gap-4 text-xs uppercase tracking-[0.18em] @3xl:text-sm"><span className="opacity-75">{format(day, 'EEEE')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="font-display text-4xl normal-case tracking-normal @3xl:text-5xl">{format(day, 'd')}</span><span className="h-8 w-px" style={{ background: 'color-mix(in srgb, currentColor 30%, transparent)' }} /><span className="opacity-75">{format(day, 'MMMM')}</span></div>
           <p className="mt-1 text-sm opacity-70">{format(day, 'yyyy')}</p></>}
         <div className="mt-auto pt-6">
@@ -89,6 +90,25 @@ function VenueCard({ ev, fallbackDate, accent, id, anim, banner, delay, single }
         </div>
       </section>
     </Reveal>
+  )
+}
+
+/** The main venue and date in the hero: venue name, address, start time, note, attire and the SATURDAY | 19 | JUNE date block. */
+function HeroInfo({ ev, day, fallbackVenue, anim }) {
+  const venue = ev?.venue || fallbackVenue
+  const time = fmtTime(ev?.time)
+  const line = { background: 'color-mix(in srgb, currentColor 35%, transparent)' }
+  return (
+    <div className={`${anim ? 'ea-rise' : ''} flex flex-col items-center`} style={{ '--d': '0.7s' }}>
+      {venue && <p className="font-display text-2xl leading-tight @3xl:text-4xl">{venue}</p>}
+      {ev?.address && <p className="mt-1 max-w-xl text-sm opacity-85 @3xl:text-lg">{ev.address}</p>}
+      {time && <p className="mt-3 text-xs font-medium uppercase tracking-[0.25em] opacity-85 @3xl:text-base">At {time}</p>}
+      {ev?.note && <p className="mx-auto mt-3 max-w-sm text-sm italic opacity-85 @3xl:text-base">{String(ev.note)}</p>}
+      {ev?.attire && <p className="mt-2 text-xs uppercase tracking-[0.18em] opacity-80 @3xl:text-sm">Attire: {String(ev.attire)}</p>}
+      {day && <>
+        <div className="mt-5 flex items-center justify-center gap-4 text-xs uppercase tracking-[0.18em] @3xl:mt-7 @3xl:gap-6 @3xl:text-base"><span className="opacity-85">{format(day, 'EEEE')}</span><span className="h-9 w-px @3xl:h-12" style={line} /><span className="font-display text-5xl normal-case tracking-normal @3xl:text-7xl">{format(day, 'd')}</span><span className="h-9 w-px @3xl:h-12" style={line} /><span className="opacity-85">{format(day, 'MMMM')}</span></div>
+        <p className="mt-1 text-sm opacity-80 @3xl:text-lg">{format(day, 'yyyy')}</p></>}
+    </div>
   )
 }
 
@@ -453,8 +473,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             <p className={`${anim ? 'ea-rise' : ''} text-[0.7rem] font-medium uppercase tracking-[0.38em] @3xl:text-sm ${art === 'brown' ? 'max-w-[56%] leading-relaxed' : ''}`} style={{ color: heroImg ? heroAccent : ink, '--d': '0.1s' }}>{c.tagline || 'The wedding of'}</p>
             <Names couple={c.headline || data.couple_name} kind={nameKind} gold={heroImg ? '#E9D5A6' : gold} className={`${anim ? 'ea-rise' : ''} mt-4 @3xl:mt-6 ${NAME_SIZE[nameKind]}`} style={{ '--d': '0.3s', color: heroInk, textShadow: heroImg ? '0 2px 24px rgba(0,0,0,0.35)' : undefined }} />
             <div className={`${anim ? 'ea-rise' : ''} my-5 @3xl:my-8`} style={{ '--d': '0.55s' }}><Ornament id={art} accent={heroImg ? '#E9D5A6' : gold} className="!w-44 @3xl:!w-56" /></div>
-            {date && <p className={`${anim ? 'ea-rise' : ''} text-sm font-medium uppercase tracking-[0.28em] @3xl:text-xl`} style={{ '--d': '0.7s' }}>{date}</p>}
-            {data.venue && <p className={`${anim ? 'ea-rise' : ''} mt-2 text-sm opacity-85 @3xl:text-lg`} style={{ '--d': '0.85s' }}>{data.venue}</p>}
+            <HeroInfo ev={firstEv} day={parseDay(firstEv?.date) ?? day} fallbackVenue={data.venue} anim={anim} />
             {polaroidImg && <div className={`${anim ? 'ea-rise' : ''} mt-10 w-full @3xl:mt-14`} style={{ '--d': '0.95s' }}><Polaroid src={polaroidImg} /></div>}
             {data.rsvp_open && <div className={`${anim ? 'ea-rise' : ''} mt-8 @3xl:mt-11`} style={{ '--d': '1s' }}>{cta('rsvp', 'RSVP')}</div>}
             {!topAligned && !polaroidImg && <div className={`${anim ? 'ea-fade' : ''} absolute inset-x-0 bottom-6 flex justify-center @3xl:bottom-9`} style={{ '--d': '1.6s' }} aria-hidden="true"><svg className={`h-6 w-6 ${anim ? 'ea-bob' : ''}`} viewBox="0 0 24 24" fill="none" stroke={heroAccent} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></div>}
@@ -465,7 +484,7 @@ export default function InvitationView({ data, mediaUrl, audioUrl, preview = fal
             {showCountdown && <Countdown date={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} />}
             {day && <DayCard day={day} time={fmtTime(firstEv?.time)} rawTime={firstEv?.time} place={firstEv ? mapQuery(firstEv) : data.venue} couple={data.couple_name} slug={data.slug} {...sec} />}
             {c.story && <Section title="Our Story" full {...sec}><p className="whitespace-pre-line">{c.story}</p></Section>}
-            {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} ev={ev} fallbackDate={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
+            {events.length > 0 && <Reveal on={anim} className="@3xl:basis-full"><div className="flex flex-col gap-6 py-4 @3xl:flex-row @3xl:flex-wrap @3xl:justify-center">{events.map((ev, i) => <VenueCard key={i} inHero={i === 0} ev={ev} fallbackDate={data.wedding_date} accent={accent} id={art} anim={anim} banner={banner} delay={i * 0.08} single={events.length === 1} />)}</div></Reveal>}
             {gallery.length > 0 && mediaUrl && <Gallery photos={gallery} mediaUrl={mediaUrl} accent={accent} gold={gold} id={art} anim={anim} banner={banner} preview={preview} />}
             {cardOn && dressBlock}
             {lines(c.schedule).length > 0 && (cardOn ? <ScheduleCard items={lines(c.schedule)} accent={accent} anim={anim} /> : <Section title="Wedding Day Timeline" full {...sec} delay={0.05}><Timeline items={lines(c.schedule)} accent={accent} anim={anim} /></Section>)}
