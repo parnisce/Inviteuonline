@@ -1,20 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthLayout from '@/components/auth/AuthLayout'
 import Field from '@/components/auth/Field'
 import { Banner, SocialButtons, SubmitButton } from '@/components/auth/ui'
 import { supabase } from '@/lib/supabase'
+import Turnstile, { TURNSTILE_KEY, CAPTCHA_NEEDED } from '@/components/auth/Turnstile'
 import { EMAIL_RE, OAUTH, friendlyAuthError, homeFor, setRemember } from '@/lib/auth'
+import { useSeo } from '@/lib/useSeo'
 
 export default function Login() {
+  useSeo({ title: 'Log in · EverAfter' })
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [values, setValues] = useState({ email: '', password: '', remember: true })
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState('idle')
   const [banner, setBanner] = useState(null)
+  const [captcha, setCaptcha] = useState(null)
+  const [captchaRun, setCaptchaRun] = useState(0)
 
-  useEffect(() => { document.title = 'Log in · EverAfter' }, [])
 
   const set = (key) => (e) => {
     setValues((v) => ({ ...v, [key]: e.target.value }))
@@ -30,11 +34,13 @@ export default function Login() {
     if (!values.password) next.password = 'Please enter your password.'
     setErrors(next)
     if (Object.keys(next).length) return
+    if (TURNSTILE_KEY && !captcha) return setBanner(CAPTCHA_NEEDED)
 
     setStatus('submitting')
-    const { data, error } = await supabase.auth.signInWithPassword({ email: values.email.trim(), password: values.password })
+    const { data, error } = await supabase.auth.signInWithPassword({ email: values.email.trim(), password: values.password, options: TURNSTILE_KEY ? { captchaToken: captcha } : undefined })
     if (error || !data.session) {
       setStatus('idle')
+      setCaptchaRun((n) => n + 1)
       setBanner(error ? friendlyAuthError(error.code, error.message) : 'Sign-in did not finish — please try again.')
       return
     }
@@ -64,6 +70,7 @@ export default function Login() {
           <label className="flex items-center gap-2 text-forest"><input type="checkbox" checked={values.remember} onChange={(e) => setValues((v) => ({ ...v, remember: e.target.checked }))} className="h-4 w-4 accent-forest" />Remember me</label>
           <Link to="/forgot-password" className="font-medium text-forest underline underline-offset-4">Forgot password?</Link>
         </div>
+        <Turnstile onToken={setCaptcha} resetKey={captchaRun} onProblem={() => setBanner('The security check could not load. Turn off any content blocker for this site, or try another browser.')} />
         <Banner>{banner}</Banner>
         <SubmitButton busy={busy} busyText="Signing in…">Log In</SubmitButton>
         <SocialButtons enabled={OAUTH} busy={busy} onProvider={onProvider} />

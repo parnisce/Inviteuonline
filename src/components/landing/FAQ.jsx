@@ -1,15 +1,5 @@
 import Reveal from '@/components/Reveal'
-
-const FAQS = [
-  ['What is EverAfter?', 'An all-in-one wedding planning platform: checklist, budget, guest list, digital invitation, online RSVP, QR check-in and more, in one workspace.'],
-  ['Can both partners manage the wedding?', 'Yes. Invite your partner (and, on supported plans, family or a coordinator) to your workspace with their own login.'],
-  ['Can guests RSVP without creating an account?', 'Yes. Guests open your invitation link or scan your QR code and reply right away. No account or app needed.'],
-  ['How do wedding QR codes work?', 'Your invitation has a public QR code that opens your wedding site. On the Premium plan each confirmed guest also gets a unique QR pass that staff scan at the entrance.'],
-  ['Can I customize my invitation?', 'Yes. Choose a template, then edit text, photos, colors, fonts and sections. Premium adds advanced customization and premium templates.'],
-  ['Can I change my subscription?', 'You can upgrade, downgrade or cancel at any time from your Subscription page.'],
-  ['What happens after my wedding?', 'Your wedding data is never deleted when a subscription ends. You keep access to export your information.'],
-  ['Can my wedding coordinator access the platform?', 'Yes, on the Premium plan you can give your coordinator access to the timeline, guest list and check-in tools.'],
-]
+import { FAQS } from '@/data/seo'
 
 export default function FAQ() {
   return (

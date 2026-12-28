@@ -14,7 +14,7 @@ Audit date: 2026-12-29. "Checked" means I ran it; "You" means it needs your Supa
 | 5 | **Auth redirect URLs.** Authentication → URL Configuration: Site URL `https://inviteuonline.pages.dev`; redirect URLs `https://inviteuonline.pages.dev/**` and `https://*.inviteuonline.pages.dev/**`. | Verification and reset emails link back here. |
 | 6 | **Set your business details** as Cloudflare Pages build variables (Settings → Environment variables), then redeploy: `VITE_COMPANY_NAME`, `VITE_CONTACT_EMAIL`, `VITE_SOCIAL_INSTAGRAM` / `_FACEBOOK` / `_PINTEREST` (full `https://` links). | Empty values are hidden, so the footer shows no Contact link until you set an email. Terms and Privacy use the same email. |
 | 7 | **Have a lawyer read `/terms` and `/privacy`.** They are written for this product and the Philippine Data Privacy Act, but they are not legal advice. | You are the one who is bound by them. |
-| 8 | **Turn on CAPTCHA** (Supabase → Authentication → Attack Protection). | The code has none; the database only rate-limits RSVP, guestbook and photo posts. |
+| 8 | **Turn on the CAPTCHA** (Cloudflare Turnstile). The code is built; follow section 7 below. | Stops bots from mass-creating accounts and guessing passwords. |
 | 9 | **Custom email sender.** Supabase's built-in email is limited to a few messages an hour. Add SMTP (Resend) under Authentication → SMTP Settings. | Verification emails stop arriving once a few people sign up. |
 
 ## 2. Payments and email (skip for a free soft launch)
@@ -62,3 +62,48 @@ Run `supabase/tests/security_tests.sql`. It must end with `ALL SECURITY TESTS PA
 - Xendit has no true auto-renew (invoices are emailed ahead); no proration on mid-period plan changes; refunds are manual.
 - Seating is a table board, not a free-form floor plan.
 - A few harmless lint warnings remain (impure `Date` calls during render).
+
+## 7. CAPTCHA: Cloudflare Turnstile (free, no puzzles for most people)
+
+The login, register, forgot-password and resend-verification forms now show a Turnstile check, and Supabase verifies it on the
+server, so a bot that skips the widget is still refused. Google/Apple sign-in is not affected. Do the steps **in this order**:
+
+1. **Create the widget.** Cloudflare dashboard → **Turnstile** → **Add widget**. Name it `EverAfter`; add the hostnames
+   `inviteuonline.pages.dev` (and your custom domain later); mode **Managed**. Copy the **Site key** and the **Secret key**.
+2. **Give the site key to the website.** Cloudflare → Workers & Pages → your project → Settings → Variables and secrets (build):
+   add `VITE_TURNSTILE_SITE_KEY` = the Site key. Redeploy and wait until the new version is live.
+   The site key is public by design. The **Secret key never goes into the code or into Cloudflare Pages.**
+3. **Give the secret key to Supabase.** Supabase → Authentication → Attack Protection → **Enable CAPTCHA protection** →
+   provider **Cloudflare Turnstile** → paste the **Secret key** → Save.
+   Doing this before step 2 is live would make every login fail, because the site would not send a token yet.
+4. **Test.** Open `/login` in a private window: the check appears and a wrong password shows the normal message, not a CAPTCHA error.
+   Register a new account and use "Resend email" once.
+
+If something goes wrong, switch CAPTCHA protection off in Supabase (step 3) and logins work again at once.
+Not covered by Turnstile: the guests' RSVP, guestbook and photo posts. They call database functions that cannot verify a token,
+so they are protected by the per-address rate limits in the database instead.
+
+## 8. SEO, GEO and AEO (search engines, AI search, answer engines)
+
+**What is built**
+- Every public page has its own title, description, canonical address and share tags (the pasted-link preview uses `og-image.png`).
+- The build writes real HTML for the homepage, pricing, templates, terms, privacy and each template demo (30 pages), so crawlers that do not run
+  JavaScript (most AI crawlers and link-preview bots) still read the full text. Visitors see the normal app.
+- Structured data (schema.org): Organization, WebSite, SoftwareApplication, FAQPage, BreadcrumbList, a template list, and your real plan prices from the
+  database (added when the pricing page loads).
+- Answer-engine content: 11 question-and-answer pairs written answer-first, and `/llms.txt`, a plain summary of the site for AI tools.
+- `sitemap.xml` and `robots.txt` are generated on every build for the address in `VITE_SITE_URL`. AI search bots are explicitly allowed.
+- Couples' invitations (`/w/...`), the app and the admin carry `noindex` and are never search results.
+
+**What you do**
+1. **Get a custom domain** (for example `everafter.ph`) and set `VITE_SITE_URL=https://your-domain` in Cloudflare, then redeploy. A `pages.dev` address ranks poorly
+   and its reputation is shared with every other site on it. Add the domain to the Turnstile widget and to the Supabase redirect URLs too.
+2. **Google Search Console** → add the site → choose the HTML tag method → put the `content` value into `VITE_GOOGLE_SITE_VERIFICATION`, redeploy, click Verify,
+   then submit `/sitemap.xml`.
+3. **Bing Webmaster Tools** → import from Search Console (or use `VITE_BING_SITE_VERIFICATION`). Bing feeds several AI search products.
+4. If the domain is on Cloudflare: Security → Bots → make sure **Block AI bots** / AI Crawl Control is **not** blocking the search bots you want.
+5. After deploy, check one page each in Google's **Rich Results Test**, the **Schema Markup Validator**, and a link preview (WhatsApp or Facebook Sharing Debugger).
+6. Add real content over time: a few guides ("wedding checklist Philippines", "how to word a wedding RSVP"), real customer reviews, and links from vendors and
+   wedding blogs. These matter more for ranking and for being cited by AI than any tag.
+
+Nobody can promise a ranking or an AI citation. This makes the site fully readable and eligible; results depend on content, links and time.

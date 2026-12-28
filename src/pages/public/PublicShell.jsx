@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { useSeo } from '@/lib/useSeo'
 
 /** Loads public wedding data via the security-definer RPC (never the tables). */
 export function usePublicWedding(slug) {
@@ -13,7 +14,8 @@ export function usePublicWedding(slug) {
 }
 
 export function Page({ children, title }) {
-  useEffect(() => { if (title) document.title = title }, [title])
+  // Couples' invitations are private to their guests: kept out of search results.
+  useSeo({ title: title || 'Wedding invitation · EverAfter' })
   return <main className="min-h-screen bg-ivory">{children}</main>
 }
 export const Unavailable = ({ error }) => (

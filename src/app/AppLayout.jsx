@@ -9,11 +9,13 @@ import { supabase } from '@/lib/supabase'
 import Notifications from './Notifications'
 import { useWedding } from './WeddingContext'
 import { dateFmt } from '@/admin/fmt'
+import { useSeo } from '@/lib/useSeo'
 
 const NAV = [['', 'Overview'], ['checklist', 'Checklist'], ['budget', 'Budget'], ['guests', 'Guests & RSVP'], ['invitations', 'Invitations'], ['seating', 'Seating Plan'], ['vendors', 'Vendors'],
   ['timeline', 'Wedding Day Timeline'], ['memories', 'Memories'], ['website', 'Website Settings'], ['team', 'Team Members'], ['subscription', 'Subscription'], ['settings', 'Account Settings']]
 
 export default function AppLayout() {
+  useSeo({})
   const [open, setOpen] = useState(false)
   const { user } = useSession()
   const { wedding, ent, writable } = useWedding()

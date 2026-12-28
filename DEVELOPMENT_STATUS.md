@@ -178,3 +178,11 @@ Code changes: Vite security update, real Terms/Privacy, 404 page, error boundary
 configuration-driven footer (`VITE_CONTACT_EMAIL`, `VITE_SOCIAL_*`), testimonials hidden by default
 (`VITE_SHOW_TESTIMONIALS`), `robots.txt`, `sitemap.xml`, share tags, phone overflow fix on the QR caption.
 Before launch: confirm Supabase email verification is enabled and test accounts are deleted (see checklist).
+
+## CAPTCHA + SEO/GEO/AEO (2026-12-29)
+
+- **Turnstile:** `components/auth/Turnstile.jsx`, used by Login, Register (sign-up and resend) and Forgot password. Token goes to Supabase as `captchaToken`.
+  Off until `VITE_TURNSTILE_SITE_KEY` is set. CSP allows `challenges.cloudflare.com`. Setup order is in `LAUNCH_CHECKLIST.md` section 7.
+- **SEO:** `data/seo.js` (titles, descriptions, FAQs, JSON-LD) and `data/legal.js` are shared by the app (`lib/useSeo.js`) and `scripts/prerender.mjs`,
+  which runs after `vite build` and writes 30 static pages, `sitemap.xml`, `robots.txt`, `llms.txt`. Private areas are `noindex` (meta tag and `X-Robots-Tag`).
+  Plan prices in structured data come from the plans table at runtime. Tests: `tests/seo.test.mjs`.
