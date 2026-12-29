@@ -11,7 +11,7 @@ export const NAV = [
   ['', 'Overview'], ['clients', 'Clients / Couples'], ['weddings', 'Weddings'], ['subscriptions', 'Subscriptions'],
   ['payments', 'Payments'], ['plans', 'Plans & Pricing'], ['templates', 'Invitation Templates'], ['features', 'Features & Limits'],
   ['promotions', 'Promo Codes'], ['announcements', 'Announcements'], ['support', 'Support Tickets'], ['analytics', 'Reports & Analytics'],
-  ['activity-logs', 'Activity Logs'], ['storage', 'Storage Management'], ['settings', 'Platform Settings'],
+  ['ai', 'AI Management'], ['activity-logs', 'Activity Logs'], ['storage', 'Storage Management'], ['settings', 'Platform Settings'],
 ]
 
 export default function AdminLayout() {

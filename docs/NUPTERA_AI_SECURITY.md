@@ -11,7 +11,7 @@
 | Runaway cost | master switch, per-plan monthly quota, 20 requests per minute, at most 5 steps and 8 tool calls, output caps, usage logging | Unit tests for the limits |
 | Secret exposure | key read from Edge Function environment only, sent in a header, never logged or returned | Unit test |
 | Wrong numbers | totals computed in code; the model is told to use tool figures only | Unit tests on the arithmetic. Model compliance is not guaranteed |
-| Admin snooping | admins can read usage and execution logs, **not** conversations or memory | Policies |
+| Admin snooping | admins see usage, error codes, approval statuses and job states only, through `admin_ai_*` functions that check `is_super_admin()`; **no admin policy exists on conversations, messages or memory**; opening the security report and retrying a job are written to `admin_logs`; agent edits are audited by trigger | Static tests on the migration; live check pending |
 
 ## Residual risks
 - The model can still write inaccurate prose around correct numbers.

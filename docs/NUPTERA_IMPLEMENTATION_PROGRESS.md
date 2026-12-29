@@ -7,6 +7,31 @@ Key finding: the app is Vite + React (JavaScript) with Supabase Edge Functions, 
 ## Phase B: branding: done and merged
 All text, emails, SEO/AI files, favicon and share image say Nuptera. Migration 008 renames the stored site name.
 
+## Phase I: Super Admin AI management: built on branch `nuptera-ai` (2026-12-29)
+
+**Completed**
+- Migration `011_ai_admin.sql`: `admin_ai_overview`, `admin_ai_usage` (by wedding, agent or model), `admin_ai_jobs`, `admin_ai_retry_job`, `admin_ai_security`, all checking `is_super_admin()` in the database; a per-agent monthly cap per wedding (`ai_agents.monthly_cap_per_wedding`, enforced by `ai-chat` through `ai_agent_quota_ok`); a validated model name; an audit trigger on `ai_agents`.
+- New page `/admin/ai` ("AI Management" in the admin sidebar) with five tabs:
+  - **Overview:** on/off switch with confirmation, default model, requests, active users and weddings, tokens, estimated cost, average and 95th-percentile response time, error rate, blocked and rate-limited counts, daily charts, per-agent activity.
+  - **Agents:** enable or disable, model, monthly cap per wedding, extra instructions (roles, safety rules and tool lists stay in code).
+  - **Usage:** by wedding (with plan and this month's use against the plan allowance), by agent, by model.
+  - **Jobs:** filter by status and retry failed jobs.
+  - **Security:** why requests were blocked, failed and blocked requests, approval records and statuses, and problems applying approved changes.
+- Admins can never read conversations, messages or memory: the reports return no text, and there is no admin policy on those tables.
+
+**Modified files:** `supabase/functions/ai-chat/index.ts` (cap check), `src/admin/AdminLayout.jsx`, `src/App.jsx`, `src/app/pages/AiCenter.jsx` (message for the cap), `supabase/ALL_IN_ORDER.sql`, the AI docs and `DEPLOYMENT.md`.
+**New files:** `supabase/migrations/011_ai_admin.sql`, `src/admin/pages/AiAdmin.jsx`, `tests/ai-admin.test.mjs`.
+
+**Tests performed:** 10 new static tests, all passing: every admin function checks the super-admin role and is closed to anonymous users; the reports never touch conversation, message or memory tables; retrying is limited to failed jobs and logged; opening the security report is logged; agent edits are audited; model names and caps are validated; `ai-chat` enforces the cap before anything is created or sent to the model; the page never queries private tables. The migration parses as valid SQL. All five tabs were rendered against a stand-in database at 390 and 1440 px with no sideways overflow and no console errors, and the retry confirmation opens.
+
+**Not verified:** the SQL has not run on Postgres, so the figures (percentiles, per-month counts, Manila-time day grouping) are untested there; the tests are static checks, not live permission tests with a non-admin user.
+
+**Known limits:**
+- "Tool execution logs" in the master prompt: individual tool calls are stored only inside private conversation messages, which admins cannot see, so the Security tab shows approval and execution events instead.
+- Estimated cost shows $0 until the provider's per-million-token prices are set as function secrets.
+- Per-plan limits are edited in Plans &amp; Pricing ("AI messages per month"); per-agent caps are per wedding, not platform-wide.
+- Admins can retry failed jobs but not cancel queued ones.
+
 ## Phase H: background automations: built on branch `nuptera-ai` (2026-12-29)
 
 **Completed**

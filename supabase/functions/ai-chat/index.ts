@@ -9,7 +9,7 @@ import { anthropicProvider, ProviderError, type Msg } from '../_shared/ai/provid
 import { toolsFor } from '../_shared/ai/tools.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const HTTP: Record<string, number> = { ai_disabled: 503, account_inactive: 403, forbidden: 403, plan_required: 402, quota_exceeded: 429 }
+const HTTP: Record<string, number> = { ai_disabled: 503, account_inactive: 403, forbidden: 403, plan_required: 402, quota_exceeded: 429, agent_quota_exceeded: 429 }
 const manilaToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)
 
 Deno.serve(async (req) => {
@@ -47,6 +47,13 @@ Deno.serve(async (req) => {
     if (!isAgentId(agentId)) return json({ error: 'invalid_request' }, 400, c)
     const { data: agent } = await db.from('ai_agents').select('id,instructions,model,enabled').eq('id', agentId).maybeSingle()
     if (!agent || !agent.enabled) return json({ error: 'agent_disabled' }, 403, c)
+    // Optional per-agent monthly cap per wedding (set by a super admin). Checked before anything is created or sent to the model.
+    const cap = await db.rpc('ai_agent_quota_ok', { p_wedding: weddingId, p_agent: agentId })
+    if (cap.error) return json({ error: 'server_error' }, 500, c)
+    if (!cap.data?.ok) {
+      await db.from('ai_usage_logs').insert({ wedding_id: weddingId, user_id: user.id, agent_id: agentId, status: 'blocked', error: 'agent_quota_exceeded' })
+      return json({ error: 'agent_quota_exceeded', limit: cap.data?.cap, used: cap.data?.used }, 429, c)
+    }
     if (!conversationId) {
       const ins = await db.from('ai_conversations').insert({ wedding_id: weddingId, user_id: user.id, agent_id: agentId, title: message.slice(0, 60) }).select('id').single()
       if (ins.error) return json({ error: 'server_error' }, 500, c)
