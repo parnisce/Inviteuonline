@@ -84,6 +84,8 @@ npm run deploy                 # Cloudflare (wrangler)  — or push to Vercel
 
 To turn it off at any time, set `ai_enabled` back to `false`.
 
+**Guest photo uploads (migration 014).** Run `supabase/migrations/014_guest_upload_slots.sql` (safe to re-run) and deploy the site. Guests now ask for a one-time upload slot first; the old open upload rule is removed. Run the migration and deploy the site together: an old cached page would still try the old direct upload and be refused until it reloads.
+
 **Admin chart fix (migration 013).** Run `supabase/migrations/013_ai_admin_series.sql` (it replaces one admin report function, safe to re-run). Nothing to redeploy.
 
 **Semantic memory (migration 012).** Run `supabase/migrations/012_ai_semantic_memory.sql` (it enables the `vector` extension; Supabase allows this on all plans) and redeploy `ai-chat` and `cron`. No new secrets. The first time a couple chats, or when `cron` next runs, their saved notes are indexed. Check Edge Function logs for `embeddings_unavailable` once: if it appears, the built-in model is not available in your region and chat quietly falls back to showing the newest notes.

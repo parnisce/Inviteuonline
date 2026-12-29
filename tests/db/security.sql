@@ -167,3 +167,58 @@ select set_config('request.jwt.claim.sub', '', false);
 set role anon;
 select t.denied('anon cannot upload', $$insert into storage.objects (bucket_id, name) values ('wedding-media', 'anything/x.jpg')$$);
 reset role;
+
+\echo
+\echo === F. Guest photo uploads (upload slots) ===
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+truncate public.rate_limits;
+delete from public.guest_upload_slots;
+set role anon;
+select t.denied('anon cannot upload straight into a guest folder (no slot)', format($$insert into storage.objects (bucket_id, name) values ('wedding-media', %L)$$, (select v from t.ctx where k='w3') || '/guest/made-up.jpg'));
+select t.denied('anon cannot read the slot table', $$select count(*) from public.guest_upload_slots$$);
+select t.denied('anon cannot write the slot table', format($$insert into public.guest_upload_slots (path, wedding_id) values ('x', %L)$$, (select v from t.ctx where k='w3')));
+select t.fails('slot refused when the plan has no photo sharing (Pro)', format($$select public.request_guest_photo_upload(%L)$$, (select v from t.ctx where k='slug1')));
+select t.fails('slot refused for an unknown wedding', $$select public.request_guest_photo_upload('no-such-wedding-zzz')$$);
+select t.works('anon can request a slot for a wedding with photo sharing', format($$insert into t.ctx select 'slot1', public.request_guest_photo_upload(%L)$$, (select v from t.ctx where k='slug3')));
+select t.ok('the slot is a file name inside that wedding''s guest folder', (select v from t.ctx where k='slot1') like (select v from t.ctx where k='w3') || '/guest/%.jpg');
+select t.denied('another file name next to the slot is still refused', format($$insert into storage.objects (bucket_id, name) values ('wedding-media', %L)$$, (select v from t.ctx where k='w3') || '/guest/other-name.jpg'));
+select t.denied('a slot name cannot be used in a different folder', format($$insert into storage.objects (bucket_id, name) values ('wedding-media', %L)$$, (select v from t.ctx where k='w1') || '/guest/' || split_part((select v from t.ctx where k='slot1'), '/guest/', 2)));
+select t.denied('a slot cannot be used in the private bucket', format($$insert into storage.objects (bucket_id, name) values ('wedding-private', %L)$$, (select v from t.ctx where k='slot1')));
+select t.fails('registering a photo before uploading it is refused', format($$select public.register_guest_photo(%L, %L, 'Early')$$, (select v from t.ctx where k='slug3'), (select v from t.ctx where k='slot1')));
+select t.works('the guest can upload to exactly the slot name', format($$insert into storage.objects (bucket_id, name) values ('wedding-media', %L)$$, (select v from t.ctx where k='slot1')));
+select t.fails('the same slot cannot be uploaded twice', format($$insert into storage.objects (bucket_id, name) values ('wedding-media', %L)$$, (select v from t.ctx where k='slot1')));
+select t.fails('a slot for one wedding cannot be registered against another', format($$select public.register_guest_photo(%L, %L, 'Wrong')$$, (select v from t.ctx where k='slug1'), (select v from t.ctx where k='slot1')));
+select t.works('the guest can register the uploaded photo', format($$select public.register_guest_photo(%L, %L, 'Guest One')$$, (select v from t.ctx where k='slug3'), (select v from t.ctx where k='slot1')));
+select t.fails('a slot can only be registered once', format($$select public.register_guest_photo(%L, %L, 'Again')$$, (select v from t.ctx where k='slug3'), (select v from t.ctx where k='slot1')));
+reset role;
+select t.ok('exactly one guest photo was recorded', (select count(*) from public.wedding_media where wedding_id = (select v::uuid from t.ctx where k='w3') and kind = 'guest_photo') = 1);
+select t.ok('the slot is marked used', (select used_at is not null from public.guest_upload_slots where path = (select v from t.ctx where k='slot1')));
+-- a real file with no slot can never be registered, and an expired slot cannot be used
+insert into storage.objects (bucket_id, name) select 'wedding-media', v || '/guest/noslot.jpg' from t.ctx where k='w3';
+insert into public.guest_upload_slots (path, wedding_id, created_at, expires_at) select v || '/guest/expired.jpg', v::uuid, now() - interval '20 minutes', now() - interval '5 minutes' from t.ctx where k='w3';
+set role anon;
+select t.fails('an uploaded file with no slot cannot be registered', format($$select public.register_guest_photo(%L, %L, 'Sneaky')$$, (select v from t.ctx where k='slug3'), (select v from t.ctx where k='w3') || '/guest/noslot.jpg'));
+select t.denied('an expired slot cannot be uploaded to', format($$insert into storage.objects (bucket_id, name) values ('wedding-media', %L)$$, (select v from t.ctx where k='w3') || '/guest/expired.jpg'));
+reset role;
+-- the per-wedding album cap (300), then the per-visitor rate limit (10 an hour)
+truncate public.rate_limits;
+insert into public.wedding_media (wedding_id, path, kind) select v::uuid, v || '/guest/bulk-' || g || '.jpg', 'guest_photo' from t.ctx, generate_series(1, 300) g where k='w3';
+set role anon;
+select t.fails('no new slot when the album already holds 300 guest photos', format($$select public.request_guest_photo_upload(%L)$$, (select v from t.ctx where k='slug3')));
+reset role;
+delete from public.wedding_media where wedding_id = (select v::uuid from t.ctx where k='w3') and kind = 'guest_photo';
+truncate public.rate_limits;
+set role anon;
+do $$
+declare i int; blocked_at int := 0;
+begin
+  for i in 1..14 loop
+    begin perform public.request_guest_photo_upload((select v from t.ctx where k='slug3'));
+    exception when others then blocked_at := i; exit; end;
+  end loop;
+  insert into t.ctx values ('blocked_at', blocked_at::text);
+end $$;
+reset role;
+select t.ok('one visitor is rate-limited after 10 slots in an hour (blocked at request ' || (select v from t.ctx where k='blocked_at') || ')', (select v::int from t.ctx where k='blocked_at') = 11);
+truncate public.rate_limits;

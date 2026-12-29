@@ -36,10 +36,11 @@ and administrators cannot read conversations, messages, memory or task details.
 
 ## Observations that need a decision (not changed)
 
-1. **Guest photo uploads are open to anyone.** The photo bucket is public on purpose, and the upload rule allows anonymous
-   uploads into `<wedding>/guest/` when the plan has photo sharing and storage is under the limit. A person who knows a
-   wedding id (it appears in the public invitation data) can fill a couple's storage quota with junk images, up to 5 MB each.
-   Options: leave as is, add the Cloudflare CAPTCHA to guest uploads, or send guest photos to a moderation area first.
+1. **Guest photo uploads were open to anyone. FIXED in migration 014** (`guest-upload-slots` branch). Guests now request a
+   one-time, 15-minute upload slot (10 per visitor address per hour, 200 per wedding per day, at most 300 guest photos per
+   wedding); storage accepts only that exact file name, and registering the photo uses the slot up. Still open: guests are not
+   asked to solve the CAPTCHA, and a slot that is requested and uploaded but never registered leaves one orphan file (bounded by
+   the same limits); guest photos are visible immediately, with no couple approval step.
 2. **Unknown invitation links return HTTP 200** (the site is a single-page app). Invitation pages are marked `noindex`, so
    search is unaffected, but uptime tools cannot tell a missing page from a real one.
 3. **The monthly AI allowance check is not atomic.** Two messages sent at the same instant at the limit can both pass, so a
