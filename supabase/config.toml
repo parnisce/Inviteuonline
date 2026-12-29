@@ -12,3 +12,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.guest-photo-slot]
 verify_jwt = false
+[functions.contact-inquiry]
+verify_jwt = false

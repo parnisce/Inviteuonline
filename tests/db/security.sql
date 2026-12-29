@@ -236,3 +236,50 @@ select t.works('a different visitor address is not affected by that limit', form
 select t.works('a missing visitor address still gets a (shared) limit rather than skipping it', format($$select public.request_guest_photo_upload(%L, null)$$, (select v from t.ctx where k='slug3')));
 reset role;
 truncate public.rate_limits;
+
+\echo
+\echo === G. All users report and inquiries (migration 016) ===
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+truncate public.rate_limits;
+delete from public.contact_inquiries;
+set role anon;
+select t.denied('anon cannot run the all-users report', $$select * from public.admin_users()$$);
+select t.denied('anon cannot send an inquiry straight to the database', $$select public.submit_inquiry('X', 'x@x.test', 'general', 'hi', '1.1.1.1')$$);
+select t.denied('anon cannot read inquiries', $$select count(*) from public.contact_inquiries$$);
+select t.denied('anon cannot write inquiries', $$insert into public.contact_inquiries (name, email, message) values ('x', 'x@x.test', 'y')$$);
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.denied('a couple cannot run the all-users report', $$select * from public.admin_users()$$);
+select t.denied('a couple cannot call submit_inquiry', $$select public.submit_inquiry('X', 'x@x.test', 'general', 'hi', '1.1.1.1')$$);
+select t.ok('a couple sees no inquiries', (select count(*) from public.contact_inquiries) = 0);
+reset role;
+set role service_role;
+select t.works('the server can store an inquiry', $$insert into t.ctx select 'inq1', public.submit_inquiry('  Maria Cruz ', ' Maria@Example.test ', 'sales', ' Do you have a yearly plan? ', '6.6.6.6')::text$$);
+select t.ok('the same message again within a day returns the first one', public.submit_inquiry('Maria Cruz', 'maria@example.test', 'sales', 'Do you have a yearly plan?', '6.6.6.6')::text = (select v from t.ctx where k = 'inq1'));
+select t.fails('an invalid email is refused', $$select public.submit_inquiry('A', 'not-an-email', 'general', 'hi', '7.7.7.7')$$);
+select t.fails('an empty message is refused', $$select public.submit_inquiry('A', 'a@a.test', 'general', '   ', '7.7.7.7')$$);
+select t.fails('an unknown topic is refused', $$select public.submit_inquiry('A', 'a@a.test', 'hacking', 'hi', '7.7.7.7')$$);
+select t.fails('a message over 4000 characters is refused', $$select public.submit_inquiry('A', 'a@a.test', 'general', repeat('x', 4001), '7.7.7.7')$$);
+select t.ok('name, email and message are trimmed and the email lower-cased', (select name = 'Maria Cruz' and email = 'maria@example.test' and message = 'Do you have a yearly plan?' and status = 'new' from public.contact_inquiries where id::text = (select v from t.ctx where k = 'inq1')));
+do $$ declare i int; b int := 0; begin
+  for i in 1..8 loop begin perform public.submit_inquiry('Spam', 'spam@x.test', 'general', 'message ' || i, '8.8.8.8'); exception when others then b := i; exit; end; end loop;
+  insert into t.ctx values ('inq_blocked_at', b::text); end $$;
+reset role;
+select t.ok('one visitor address is limited to 5 inquiries an hour (blocked at ' || (select v from t.ctx where k = 'inq_blocked_at') || ')', (select v::int from t.ctx where k = 'inq_blocked_at') = 6);
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', false);
+select t.works('the super admin can run the all-users report', $$select * from public.admin_users()$$);
+select t.ok('the report lists every account, including users with no couple role', (select count(*) from public.admin_users()) = (select count(*) from auth.users));
+select t.ok('the report shows the admin''s roles', (select 'super_admin' = any(roles) from public.admin_users() where email = 'admin@t.test'));
+select t.ok('the super admin can read inquiries', (select count(*) from public.contact_inquiries) >= 1);
+select t.works('the super admin can mark an inquiry replied and add a note', $$update public.contact_inquiries set status = 'replied', admin_notes = 'Answered by email' where email = 'maria@example.test'$$);
+select t.fails('an invalid status is refused', $$update public.contact_inquiries set status = 'deleted' where email = 'maria@example.test'$$);
+reset role;
+select t.ok('the admin change was written to the activity log', (select count(*) from public.admin_logs where table_name = 'contact_inquiries' and action = 'update') >= 1);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+set role authenticated;
+select t.ok('a couple still sees no inquiries after the admin edit', (select count(*) from public.contact_inquiries) = 0);
+select t.ok('a couple cannot change an inquiry (0 rows)', t.affected($$update public.contact_inquiries set status = 'archived'$$) = 0);
+select t.ok('a couple cannot delete an inquiry (0 rows)', t.affected($$delete from public.contact_inquiries$$) = 0);
+reset role;
+truncate public.rate_limits;

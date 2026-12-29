@@ -47,7 +47,7 @@ export const StatCard = ({ label, value, hint }) => (
 )
 
 const TONES = { green: 'bg-sage text-forest', gold: 'bg-gold/20 text-golddeep', red: 'bg-clay/15 text-clay', gray: 'bg-line text-forest/70' }
-const STATUS_TONE = { active: 'green', paid: 'green', published: 'green', resolved: 'green', trialing: 'gold', pending: 'gold', open: 'gold', medium: 'gold', past_due: 'red', failed: 'red', suspended: 'red', high: 'red', expired: 'gray', cancelled: 'gray', closed: 'gray', refunded: 'gray', low: 'gray', archived: 'gray' }
+const STATUS_TONE = { new: 'gold', replied: 'green', active: 'green', paid: 'green', published: 'green', resolved: 'green', trialing: 'gold', pending: 'gold', open: 'gold', medium: 'gold', past_due: 'red', failed: 'red', suspended: 'red', high: 'red', expired: 'gray', cancelled: 'gray', closed: 'gray', refunded: 'gray', low: 'gray', archived: 'gray' }
 export const Badge = ({ children, tone }) => <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${TONES[tone ?? STATUS_TONE[String(children).toLowerCase().replace(' ', '_')] ?? 'gray']}`}>{String(children).replace('_', ' ')}</span>
 
 export const Btn = ({ variant = 'primary', className = '', ...p }) => (

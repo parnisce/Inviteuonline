@@ -31,7 +31,7 @@ export default function Footer() {
           <h3 className="text-xs font-semibold uppercase tracking-widest text-gold">Company</h3>
           <ul className="mt-4 space-y-2 text-sm">
             <li><Link to="/about" className="hover:text-gold">About Nuptera</Link></li>
-            {SITE.contactEmail && <li><a href={`mailto:${SITE.contactEmail}`} className="hover:text-gold">Contact</a></li>}
+            <li><Link to="/contact" className="hover:text-gold">Contact</Link></li>
           </ul>
         </div>
         <div>

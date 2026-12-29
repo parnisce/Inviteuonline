@@ -26,8 +26,11 @@ const Payments = lazy(() => import('@/admin/pages/Payments'))
 const Analytics = lazy(() => import('@/admin/pages/Analytics'))
 const ActivityLogs = lazy(() => import('@/admin/pages/ActivityLogs'))
 const Storage = lazy(() => import('@/admin/pages/Storage'))
+const Users = lazy(() => import('@/admin/pages/Users'))
+const AdminLogin = lazy(() => import('@/pages/AdminLogin'))
+const Contact = lazy(() => import('@/pages/Contact'))
 const named = (n) => lazy(() => import('@/admin/pages/Resources').then((m) => ({ default: m[n] })))
-const PlansPage = named('PlansPage'), TemplatesPage2 = named('TemplatesPage'), FeaturesPage = named('FeaturesPage'), PromosPage = named('PromosPage'), AnnouncementsPage = named('AnnouncementsPage'), SupportPage = named('SupportPage'), SettingsPage = named('SettingsPage')
+const PlansPage = named('PlansPage'), TemplatesPage2 = named('TemplatesPage'), FeaturesPage = named('FeaturesPage'), PromosPage = named('PromosPage'), AnnouncementsPage = named('AnnouncementsPage'), SupportPage = named('SupportPage'), InquiriesPage = named('InquiriesPage'), SettingsPage = named('SettingsPage')
 
 const WeddingProvider = lazy(() => import('@/app/WeddingContext').then((m) => ({ default: m.WeddingProvider })))
 const AppLayout = lazy(() => import('@/app/AppLayout'))
@@ -60,6 +63,8 @@ export default function App() {
         <Route path="/templates" element={<TemplatesPage />} />
         <Route path="/templates/preview/:id" element={<TemplateDemo />} />
         <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Suspense fallback={null}><Contact /></Suspense>} />
+        <Route path="/admin/login" element={<Suspense fallback={null}><AdminLogin /></Suspense>} />
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route path="/w/:slug" element={<Suspense fallback={null}><PublicInvitation /></Suspense>} />
@@ -74,6 +79,7 @@ export default function App() {
         <Route path="/go" element={<AuthCallback />} />
         <Route path="/admin" element={<RequireRole allow={['super_admin']}><Suspense fallback={null}><AdminLayout /></Suspense></RequireRole>}>
           <Route index element={<Overview />} />
+          <Route path="users" element={<Users />} />
           <Route path="clients" element={<Clients />} />
           <Route path="clients/:id" element={<ClientDetail />} />
           <Route path="weddings" element={<Weddings />} />
@@ -84,6 +90,7 @@ export default function App() {
           <Route path="features" element={<FeaturesPage />} />
           <Route path="promotions" element={<PromosPage />} />
           <Route path="announcements" element={<AnnouncementsPage />} />
+          <Route path="inquiries" element={<InquiriesPage />} />
           <Route path="support" element={<SupportPage />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="ai" element={<AiAdmin />} />

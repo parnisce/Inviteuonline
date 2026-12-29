@@ -8,9 +8,9 @@ import { ToastProvider } from './ui'
 import { useSeo } from '@/lib/useSeo'
 
 export const NAV = [
-  ['', 'Overview'], ['clients', 'Clients / Couples'], ['weddings', 'Weddings'], ['subscriptions', 'Subscriptions'],
+  ['', 'Overview'], ['users', 'All Users'], ['clients', 'Clients / Couples'], ['weddings', 'Weddings'], ['subscriptions', 'Subscriptions'],
   ['payments', 'Payments'], ['plans', 'Plans & Pricing'], ['templates', 'Invitation Templates'], ['features', 'Features & Limits'],
-  ['promotions', 'Promo Codes'], ['announcements', 'Announcements'], ['support', 'Support Tickets'], ['analytics', 'Reports & Analytics'],
+  ['promotions', 'Promo Codes'], ['announcements', 'Announcements'], ['inquiries', 'Inquiries'], ['support', 'Support Tickets'], ['analytics', 'Reports & Analytics'],
   ['ai', 'AI Management'], ['activity-logs', 'Activity Logs'], ['storage', 'Storage Management'], ['settings', 'Platform Settings'],
 ]
 
@@ -38,7 +38,7 @@ export default function AdminLayout() {
             <Link to="/" className="hidden text-sm text-forest/70 hover:text-forest lg:block">← View public site</Link>
             <div className="flex items-center gap-4 text-sm">
               <span className="hidden text-forest/70 sm:block">{user?.email}</span>
-              <button type="button" onClick={async () => { await signOut(); navigate('/login', { replace: true }) }} className="whitespace-nowrap rounded-md border border-line bg-warm px-3 py-1.5 font-semibold text-forest hover:border-forest">Log out</button>
+              <button type="button" onClick={async () => { await signOut(); navigate('/admin/login', { replace: true }) }} className="whitespace-nowrap rounded-md border border-line bg-warm px-3 py-1.5 font-semibold text-forest hover:border-forest">Log out</button>
             </div>
           </header>
           <main className="p-5 lg:p-8"><Outlet /></main>
