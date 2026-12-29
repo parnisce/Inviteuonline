@@ -38,8 +38,8 @@ and administrators cannot read conversations, messages, memory or task details.
 
 1. **Guest photo uploads were open to anyone. FIXED in migration 014** (`guest-upload-slots` branch). Guests now request a
    one-time, 15-minute upload slot (10 per visitor address per hour, 200 per wedding per day, at most 300 guest photos per
-   wedding); storage accepts only that exact file name, and registering the photo uses the slot up. Still open: guests are not
-   asked to solve the CAPTCHA, and a slot that is requested and uploaded but never registered leaves one orphan file (bounded by
+   wedding); storage accepts only that exact file name, and registering the photo uses the slot up. Migration 015 then put the
+   slot behind the Cloudflare Turnstile check (`guest-photo-slot` Edge Function; the database function is service-role only). Still open: a slot that is requested and uploaded but never registered leaves one orphan file (bounded by
    the same limits); guest photos are visible immediately, with no couple approval step.
 2. **Unknown invitation links return HTTP 200** (the site is a single-page app). Invitation pages are marked `noindex`, so
    search is unaffected, but uptime tools cannot tell a missing page from a real one.

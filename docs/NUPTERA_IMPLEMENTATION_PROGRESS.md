@@ -127,3 +127,11 @@ Closed the open anonymous upload rule found in the review (`docs/NUPTERA_REVIEW.
 **Modified:** `src/components/invitation/GuestbookPanel.jsx` (requests a slot first, clearer messages), `supabase/ALL_IN_ORDER.sql`, `tests/db/security.sql`
 (new section F, 22 checks) and `tests/db/bootstrap.sql` (adds Supabase's unique file-name index to the stand-in). Database suite: 294 checks pass.
 Not verified: the real Supabase Storage service enforcing the rule from the browser SDK, and the visitor-address header that the per-visitor limit reads.
+
+## CAPTCHA on guest uploads (2026-12-29)
+
+Guest photo slots are now issued only by the new `guest-photo-slot` Edge Function after it verifies a Cloudflare Turnstile token server-side
+(`_shared/turnstile.ts`); `request_guest_photo_upload(slug, ip)` is service-role only, so the widget cannot be skipped by calling the database directly.
+**New:** `supabase/migrations/015_guest_upload_captcha.sql`, `supabase/functions/guest-photo-slot/`, `supabase/functions/_shared/turnstile.ts`, `tests/turnstile.test.mjs`.
+**Modified:** `GuestbookPanel.jsx` (widget and function call), `supabase/config.toml`, `supabase/ALL_IN_ORDER.sql`, `tests/db/security.sql` (299 database checks pass), docs.
+Not verified: the Edge Function running on Deno, a real Cloudflare verification, and the visitor-address headers on Supabase.
