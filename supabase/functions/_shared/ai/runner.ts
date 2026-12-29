@@ -17,7 +17,8 @@ export const manilaDate = (now: Date) => new Date(now.getTime() + 8 * 3600_000).
 export const manilaHour = (now: Date) => new Date(now.getTime() + 8 * 3600_000).getUTCHours()
 export const ENQUEUE_FROM_HOUR = 6
 
-const must = <T>(r: { data: T; error: { message: string } | null }, what: string): T => { if (r.error) throw new Error(`${what}: ${r.error.message}`); return r.data }
+// deno-lint-ignore no-explicit-any
+const must = (r: { data: any; error: { message: string } | null }, what: string): any => { if (r.error) throw new Error(`${what}: ${r.error.message}`); return r.data }
 
 export async function loadInput(db: Db, weddingId: string, today: string, appUrl: string): Promise<Input> {
   const [w, tasks, items, payments, guests, vendors, events, site] = await Promise.all([

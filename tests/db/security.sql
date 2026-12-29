@@ -1,0 +1,169 @@
+\set ON_ERROR_STOP off
+\set QUIET 1
+set client_min_messages = notice;
+reset role;
+
+-- ---------- helpers ----------
+drop schema if exists t cascade; create schema t;
+create table t.ctx (k text primary key, v text);
+create function t.ok(n text, c boolean) returns void language plpgsql as $$ begin if coalesce(c,false) then raise notice 'PASS  %', n; else raise warning 'FAIL  %', n; end if; end $$;
+create function t.fails(n text, q text) returns void language plpgsql as $$ begin execute q; raise warning 'FAIL  % (no error raised)', n; exception when others then raise notice 'PASS  % [%]', n, left(sqlerrm, 70); end $$;
+create function t.works(n text, q text) returns void language plpgsql as $$ begin execute q; raise notice 'PASS  %', n; exception when others then raise warning 'FAIL  % -> %', n, sqlerrm; end $$;
+create function t.val(q text) returns text language plpgsql as $$ declare r text; begin execute q into r; return r; end $$;
+create function t.vec(hot int) returns extensions.vector language sql immutable as $$ select ('[' || string_agg(case when i = hot then '1' else '0' end, ',') || ']')::extensions.vector from generate_series(1, 384) i $$;
+create function t.affected(q text) returns int language plpgsql as $$ declare n int; begin execute q; get diagnostics n = row_count; return n; end $$;
+create table t.res (k text primary key, v jsonb);
+create function t.try(q text) returns void language plpgsql as $$ begin execute q; exception when others then null; end $$;
+grant usage on schema t to public; grant select, insert on t.ctx to public; grant select, insert on t.res to public;
+
+create function t.denied(n text, q text) returns void language plpgsql as $$ begin execute q; raise warning 'FAIL  % (no error raised)', n; exception when others then
+  if sqlerrm ~* 'row-level security|permission denied|forbidden|not_authorized|not allowed|feature_not_in_plan|only owners|cannot_|unauthor|protected column|invalid_role|not_found|user_not_found' then raise notice 'PASS  % [%]', n, left(sqlerrm, 60); else raise warning 'FAIL  % -> unexpected error: %', n, sqlerrm; end if; end $$;
+
+truncate public.ai_usage_logs, public.ai_jobs, public.admin_logs;
+delete from auth.users where email like '%@t.test';
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000a1', 'a@t.test', '{"first_name":"A","last_name":"One"}'),
+ ('00000000-0000-0000-0000-0000000000a3', 'c@t.test', '{"first_name":"C","last_name":"Victim"}'),
+ ('00000000-0000-0000-0000-0000000000ad', 'admin@t.test', '{"first_name":"Ad","last_name":"Min"}'),
+ ('00000000-0000-0000-0000-0000000000b0', 'stranger@t.test', '{"first_name":"S","last_name":"Tranger"}');
+insert into public.user_roles (user_id, role) values ('00000000-0000-0000-0000-0000000000ad', 'super_admin') on conflict do nothing;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+insert into t.ctx select 'w1', public.create_wedding('Olivia', 'James', current_date + 120, 'Garden', 'classic', 100, 500000, 'pro', 'monthly')::text;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+insert into t.ctx select 'w3', public.create_wedding('Cara', 'Dan', current_date + 60, 'Beach', 'boho', 80, 300000, 'premium', 'monthly')::text;
+reset role;
+-- victim data: a guest with a QR pass, a vendor, a payment-like secret
+insert into public.guests (id, wedding_id, first_name, last_name, email, rsvp_status) select '50000000-0000-0000-0000-000000000001', v::uuid, 'Victim', 'Guest', 'victim.guest@secret.test', 'attending' from t.ctx where k='w3';
+insert into public.qr_passes (wedding_id, guest_id, token, authorized_count) select v::uuid, '50000000-0000-0000-0000-000000000001', 'victim-token-0001', 2 from t.ctx where k='w3';
+insert into public.vendors (wedding_id, name, category, quotation) select v::uuid, 'Secret Vendor', 'Venue', 99999 from t.ctx where k='w3';
+update public.wedding_websites set is_published = true where wedding_id = (select v::uuid from t.ctx where k='w3');
+insert into t.ctx select 'slug3', slug from public.weddings where id = (select v::uuid from t.ctx where k='w3');
+insert into t.ctx select 'slug1', slug from public.weddings where id = (select v::uuid from t.ctx where k='w1');
+update public.guests set token = 'guest-token-victim-0001' where id = '50000000-0000-0000-0000-000000000001';
+
+\echo
+\echo === A. Anonymous visitors ===
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+select t.ok('anon sees no private rows in ' || tn || ' (saw ' || n || ')', n = 0) from (select tn, t.val('select count(*) from public.' || tn)::int n from unnest(array['profiles','user_roles','wedding_members','subscriptions','payments','guests','qr_passes','check_ins','vendors','vendor_payments','tasks','budget_items','wedding_media','email_queue','rate_limits','admin_logs','support_tickets','notifications','subscription_events','promo_codes','seating_tables','timeline_events','guest_groups','rsvp_questions']) tn) x;
+select t.ok('anon cannot list unpublished weddings (sees published only)', (select count(*) from public.weddings where not is_published) = 0);
+select t.ok('anon can read the plans (public pricing): ' || (select count(*) from public.plans) || ' rows', (select count(*) from public.plans) > 0);
+select t.ok('anon sees no AI-switch or private settings: ' || coalesce((select string_agg(key, ',') from public.platform_settings), 'none'), (select count(*) from public.platform_settings where key like 'ai%' or key like '%secret%' or key like '%key%') = 0);
+select t.denied('anon cannot insert into plans', $$insert into public.plans (id, name) values ('hack', 'Hack')$$);
+select t.denied('anon cannot insert into user_roles', $$insert into public.user_roles (user_id, role) values ('00000000-0000-0000-0000-0000000000b0', 'super_admin')$$);
+select t.denied('anon cannot insert into platform_settings', $$insert into public.platform_settings (key, value) values ('x', '1'::jsonb)$$);
+select t.ok('anon cannot update platform_settings (0 rows)', t.affected($$update public.platform_settings set value = 'true'::jsonb$$) = 0);
+select t.ok('anon cannot update weddings (0 rows)', t.affected($$update public.weddings set is_published = false$$) = 0);
+select t.ok('anon cannot delete guests (0 rows)', t.affected($$delete from public.guests$$) = 0);
+select t.denied('anon: admin_clients', $$select * from public.admin_clients()$$);
+select t.denied('anon: admin_overview', $$select public.admin_overview()$$);
+select t.denied('anon: add_wedding_member', format($$select public.add_wedding_member(%L, 'a@t.test', 'partner')$$, (select v from t.ctx where k='w3')));
+select t.denied('anon: remove_wedding_member', format($$select public.remove_wedding_member(%L, '00000000-0000-0000-0000-0000000000a3')$$, (select v from t.ctx where k='w3')));
+select t.denied('anon: list_wedding_members', format($$select * from public.list_wedding_members(%L)$$, (select v from t.ctx where k='w3')));
+select t.denied('anon: my_entitlements', format($$select public.my_entitlements(%L)$$, (select v from t.ctx where k='w3')));
+select t.denied('anon: check_in_guest with a real pass token', $$select public.check_in_guest('victim-token-0001', 1)$$);
+select t.denied('anon: lookup_pass with a real pass token', $$select public.lookup_pass('victim-token-0001')$$);
+select t.ok('anon: a made-up pass token only says invalid', public.lookup_pass('nope-nope-nope')->>'result' = 'invalid');
+select t.fails('anon cannot create a wedding', $$select public.create_wedding('X','Y',current_date+1,'v','s',1,1,'basic','monthly')$$);
+select t.works('anon cancel_my_subscription is a harmless no-op', $$select public.cancel_my_subscription()$$);
+reset role;
+select t.ok('...and cancelled nobody', (select count(*) from public.subscriptions where status = 'cancelled') = 0);
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+select t.ok('anon can load a published invitation by its slug', public.public_wedding((select v from t.ctx where k='slug3'))  is not null);
+select t.ok('...and it does not leak owner id, email or billing', public.public_wedding((select v from t.ctx where k='slug3'))::text !~* 'owner_id|owner|email|subscription|payment|storage_bytes|a3\b');
+select t.ok('guest link with the right token returns that guest only', (public.get_my_rsvp((select v from t.ctx where k='slug3'), 'guest-token-victim-0001')::text like '%Victim%'));
+select t.ok('guest link with a wrong token returns nothing', coalesce(public.get_my_rsvp((select v from t.ctx where k='slug3'), 'guest-token-WRONG-0000')::text, 'null') in ('null', '{}'));
+select t.ok('a guest token only works for its own wedding slug', coalesce(public.get_my_rsvp((select v from t.ctx where k='slug1'), 'guest-token-victim-0001')::text, 'null') not like '%Victim%');
+select t.ok('guest pass needs the right token', coalesce(public.get_guest_pass((select v from t.ctx where k='slug3'), 'guest-token-WRONG-0000')::text, 'null') not like '%victim-token-0001%');
+select t.ok('an unknown slug returns nothing', public.public_wedding('no-such-wedding-slug') is null or public.public_wedding('no-such-wedding-slug')::text = 'null');
+reset role;
+
+\echo
+\echo === B. A signed-in couple against another couple's data ===
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.ok('A sees no rows of C in ' || tn || ' (saw ' || n || ')', n = 0) from (select tn, t.val('select count(*) from public.' || tn || ' where wedding_id = ' || quote_literal((select v from t.ctx where k='w3')))::int n from unnest(array['guests','qr_passes','vendors','tasks','budget_items','wedding_members','guest_groups','timeline_events','seating_tables','check_ins','vendor_payments','wedding_media','notifications']) tn) x;
+select t.ok('A sees only own profile', (select count(*) from public.profiles) = 1);
+select t.ok('A sees only own subscription', (select count(*) from public.subscriptions) = 1);
+select t.ok('A sees no payments of others', (select count(*) from public.payments) = 0);
+select t.ok('A can see C''s wedding only because it is published (public page), not as a member', not public.is_wedding_member((select v::uuid from t.ctx where k='w3')));
+select t.ok('A cannot upgrade own plan by updating the subscription (0 rows)', t.affected($$update public.subscriptions set plan_id = 'premium', status = 'active'$$) = 0);
+select t.denied('A cannot insert a subscription', $$insert into public.subscriptions (user_id, plan_id, status) values ('00000000-0000-0000-0000-0000000000a1', 'premium', 'active')$$);
+select t.denied('A cannot insert a payment', $$insert into public.payments (user_id) values ('00000000-0000-0000-0000-0000000000a1')$$);
+select t.denied('A cannot make themselves super admin', $$insert into public.user_roles (user_id, role) values ('00000000-0000-0000-0000-0000000000a1', 'super_admin')$$);
+select t.denied('A cannot change any role row', $$update public.user_roles set role = 'super_admin'$$);
+select t.denied('A cannot create a plan', $$insert into public.plans (id, name) values ('free', 'Free')$$);
+select t.ok('A cannot edit plan prices (0 rows)', t.affected($$update public.plans set monthly_price = 0$$) = 0);
+select t.denied('A cannot create a promo code', $$insert into public.promo_codes (code) values ('FREE100')$$);
+select t.ok('A cannot change platform settings (0 rows)', t.affected($$update public.platform_settings set value = '"x"'::jsonb$$) = 0);
+select t.ok('A cannot read admin logs', (select count(*) from public.admin_logs) = 0);
+select t.ok('A cannot take over C''s wedding (0 rows)', t.affected(format($$update public.weddings set owner_id = '00000000-0000-0000-0000-0000000000a1' where id = %L$$, (select v from t.ctx where k='w3'))) = 0);
+select t.ok('A cannot edit C''s guests (0 rows)', t.affected(format($$update public.guests set first_name = 'pwned' where wedding_id = %L$$, (select v from t.ctx where k='w3'))) = 0);
+select t.ok('A cannot delete C''s vendors (0 rows)', t.affected(format($$delete from public.vendors where wedding_id = %L$$, (select v from t.ctx where k='w3'))) = 0);
+select t.denied('A cannot insert a task into C''s wedding', format($$insert into public.tasks (wedding_id, title) values (%L, 'planted')$$, (select v from t.ctx where k='w3')));
+select t.denied('A cannot insert a guest into C''s wedding', format($$insert into public.guests (wedding_id, first_name, last_name) values (%L, 'x', 'y')$$, (select v from t.ctx where k='w3')));
+select t.try(format($$update public.weddings set storage_bytes = 0, status = 'suspended', guest_count = 0 where id = %L$$, (select v from t.ctx where k='w1')));
+reset role;
+select t.ok('A cannot tamper with own protected wedding columns (status stays active)', (select status from public.weddings where id = (select v::uuid from t.ctx where k='w1')) = 'active');
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.denied('A cannot call admin_clients', $$select * from public.admin_clients()$$);
+select t.denied('A cannot call admin_overview', $$select public.admin_overview()$$);
+select t.denied('A cannot add a member to C''s wedding', format($$select public.add_wedding_member(%L, 'stranger@t.test', 'partner')$$, (select v from t.ctx where k='w3')));
+select t.denied('A cannot remove C''s owner', format($$select public.remove_wedding_member(%L, '00000000-0000-0000-0000-0000000000a3')$$, (select v from t.ctx where k='w3')));
+select t.denied('A cannot list C''s members (emails)', format($$select * from public.list_wedding_members(%L)$$, (select v from t.ctx where k='w3')));
+select t.denied('A cannot read C''s entitlements', format($$select public.my_entitlements(%L)$$, (select v from t.ctx where k='w3')));
+select t.denied('A cannot check in C''s guest', $$select public.check_in_guest('victim-token-0001', 1)$$);
+select t.denied('A cannot look up C''s pass', $$select public.lookup_pass('victim-token-0001')$$);
+select t.denied('A cannot post to C''s guest list via submit_rsvp without being a guest', $$select public.submit_rsvp('nonexistent-slug-zzz', null, 'X', 'x@x.test', 'attending', 1, null, null, null, '{}'::jsonb)$$) ;
+reset role;
+
+\echo
+\echo === C. Member management ===
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.denied('pro plan cannot add a coordinator (premium feature)', format($$select public.add_wedding_member(%L, 'stranger@t.test', 'coordinator')$$, (select v from t.ctx where k='w1')));
+select t.denied('an unknown role is refused', format($$select public.add_wedding_member(%L, 'stranger@t.test', 'owner')$$, (select v from t.ctx where k='w1')));
+select t.fails('an unregistered email is refused', format($$select public.add_wedding_member(%L, 'nobody@nowhere.test', 'partner')$$, (select v from t.ctx where k='w1')));
+select t.works('owner can add a partner', format($$select public.add_wedding_member(%L, 'stranger@t.test', 'partner')$$, (select v from t.ctx where k='w1')));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b0', false);
+select t.ok('the new partner can now see the wedding', (select count(*) from public.weddings where id = (select v::uuid from t.ctx where k='w1')) = 1);
+select t.denied('a partner cannot add more members (owner only)', format($$select public.add_wedding_member(%L, 'a@t.test', 'partner')$$, (select v from t.ctx where k='w1')));
+select t.denied('a partner cannot remove the owner', format($$select public.remove_wedding_member(%L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w1')));
+select t.ok('a partner cannot make themselves owner (0 rows)', t.affected($$update public.wedding_members set role = 'owner'$$) = 0);
+select t.denied('a partner cannot change the wedding owner', format($$update public.weddings set owner_id = '00000000-0000-0000-0000-0000000000b0' where id = %L$$, (select v from t.ctx where k='w1')));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.works('owner can remove the partner', format($$select public.remove_wedding_member(%L, '00000000-0000-0000-0000-0000000000b0')$$, (select v from t.ctx where k='w1')));
+select t.denied('the owner cannot be removed', format($$select public.remove_wedding_member(%L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w1')));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b0', false);
+select t.ok('the removed partner loses access at once', (select count(*) from public.weddings where id = (select v::uuid from t.ctx where k='w1')) = 0);
+reset role;
+
+\echo
+\echo === D. Super admin ===
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', false);
+select t.works('admin_overview runs', $$select public.admin_overview()$$);
+select t.works('admin_clients runs', $$select * from public.admin_clients()$$);
+select t.ok('admin sees clients', (select count(*) from public.admin_clients()) >= 2);
+select t.ok('admin can edit a plan price', t.affected($$update public.plans set monthly_price = monthly_price + 1 where id = 'basic'$$) = 1);
+reset role;
+select t.ok('...and the change is in the audit log', (select count(*) from public.admin_logs where table_name = 'plans') >= 1);
+update public.plans set monthly_price = monthly_price - 1 where id = 'basic';
+
+\echo
+\echo === E. Storage policies ===
+insert into storage.objects (bucket_id, name) select 'wedding-media', v || '/seed.jpg' from t.ctx where k='w3';
+insert into storage.objects (bucket_id, name) select 'wedding-private', v || '/contract.pdf' from t.ctx where k='w3';
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.works('A can upload into own wedding folder (media)', format($$insert into storage.objects (bucket_id, name, owner) values ('wedding-media', %L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w1') || '/hero.jpg'));
+select t.denied('A cannot upload into C''s folder (media)', format($$insert into storage.objects (bucket_id, name, owner) values ('wedding-media', %L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w3') || '/evil.jpg'));
+select t.works('A can upload music into own folder (audio)', format($$insert into storage.objects (bucket_id, name, owner) values ('wedding-audio', %L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w1') || '/song.mp3'));
+select t.denied('A cannot upload music into C''s folder', format($$insert into storage.objects (bucket_id, name, owner) values ('wedding-audio', %L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w3') || '/evil.mp3'));
+select t.ok('public photo bucket is readable by design (invitation photos)', (select count(*) from storage.objects where bucket_id = 'wedding-media' and name like (select v from t.ctx where k='w3') || '/%') = 1);
+select t.ok('A cannot list C''s PRIVATE files (receipts, contracts)', (select count(*) from storage.objects where bucket_id = 'wedding-private' and name like (select v from t.ctx where k='w3') || '/%') = 0);
+select t.denied('A cannot upload into C''s private folder', format($$insert into storage.objects (bucket_id, name, owner) values ('wedding-private', %L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w3') || '/evil.pdf'));
+select t.works('A can upload a receipt into own private folder', format($$insert into storage.objects (bucket_id, name, owner) values ('wedding-private', %L, '00000000-0000-0000-0000-0000000000a1')$$, (select v from t.ctx where k='w1') || '/receipt.pdf'));
+select t.ok('A cannot delete C''s files, public or private (0 rows)', t.affected(format($$delete from storage.objects where name like %L$$, (select v from t.ctx where k='w3') || '/%')) = 0);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+select t.denied('anon cannot upload', $$insert into storage.objects (bucket_id, name) values ('wedding-media', 'anything/x.jpg')$$);
+reset role;

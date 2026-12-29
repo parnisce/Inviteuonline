@@ -13,6 +13,12 @@
 | Wrong numbers | totals computed in code; the model is told to use tool figures only | Unit tests on the arithmetic. Model compliance is not guaranteed |
 | Admin snooping | admins see usage, error codes, approval statuses and job states only, through `admin_ai_*` functions that check `is_super_admin()`; **no admin policy exists on conversations, messages or memory**; opening the security report and retrying a job are written to `admin_logs`; agent edits are audited by trigger | Static tests on the migration; live check pending |
 
+## Verification status
+The permission rules above (closed functions, tenant isolation, admin limits, approval engine) were exercised on a real Postgres 16
+with 272 automated checks (`npm run test:db`, see `docs/NUPTERA_REVIEW.md`), run as the owner, `service_role`, a signed-in user, the
+super admin and an anonymous visitor. What is still unverified is Supabase's own Auth and Storage services, the Edge Functions on Deno,
+the embedding model and the AI provider's behaviour under prompt-injection attempts.
+
 ## Semantic memory
 - The search index is unreadable from the browser; only Edge Functions (service role) can query it, and the wedding id is fixed on the server after the membership check.
 - `ai_store_embedding` derives the wedding from the note, so a caller cannot file a vector under another wedding, and a stale hash is rejected.
