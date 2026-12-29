@@ -7,6 +7,7 @@ import { estimateCostUsd, fence, safeText, trimHistory } from '../_shared/ai/log
 import { runAgent } from '../_shared/ai/loop.ts'
 import { anthropicProvider, ProviderError, type Msg } from '../_shared/ai/provider.ts'
 import { toolsFor } from '../_shared/ai/tools.ts'
+import { relevantMemories, supabaseEmbedder } from '../_shared/ai/embeddings.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const HTTP: Record<string, number> = { ai_disabled: 503, account_inactive: 403, forbidden: 403, plan_required: 402, quota_exceeded: 429, agent_quota_exceeded: 429 }
@@ -63,16 +64,17 @@ Deno.serve(async (req) => {
     const apiKey = env('ANTHROPIC_API_KEY', false)
     if (!apiKey) return json({ error: 'ai_not_configured' }, 503, c)
 
-    const [{ data: w }, { data: mems }, { data: past }, { data: setting }] = await Promise.all([
+    const embedder = supabaseEmbedder()
+    const [{ data: w }, recall, { data: past }, { data: setting }] = await Promise.all([
       db.from('weddings').select('couple_name,wedding_date,venue').eq('id', weddingId).maybeSingle(),
-      db.from('ai_memory').select('kind,content').eq('wedding_id', weddingId).order('created_at', { ascending: false }).limit(15),
+      relevantMemories(db, embedder, weddingId, message),
       db.from('ai_messages').select('role,content').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(30),
       db.from('platform_settings').select('value').eq('key', 'ai_default_model').maybeSingle(),
     ])
     const model = agent.model || env('AI_MODEL', false) || (typeof setting?.value === 'string' ? setting.value : '') || 'claude-sonnet-5-6'
     const today = manilaToday()
     const system = buildSystemPrompt({ id: agentId, instructions: agent.instructions }, { today, coupleName: safeText(w?.couple_name, 120) || 'the couple', weddingDate: w?.wedding_date ?? null, venue: w?.venue ?? null,
-      memories: (mems ?? []).map((m: { kind: string; content: string }) => `- [${m.kind}] ${fence('saved_memory', m.content, 300)}`) })
+      memories: recall.rows.map((m: { kind: string; content: string }) => `- [${m.kind}] ${fence('saved_memory', m.content, 300)}`) })
     const history: Msg[] = trimHistory(((past ?? []) as { role: string; content: string }[]).reverse().filter((m) => m.role === 'user' || m.role === 'assistant')).map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
     history.push({ role: 'user', content: message })
     await db.from('ai_messages').insert({ conversation_id: conversationId, wedding_id: weddingId, role: 'user', content: message })
@@ -80,7 +82,7 @@ Deno.serve(async (req) => {
     const before = new Date().toISOString()
     let result
     try {
-      result = await runAgent({ provider: anthropicProvider({ apiKey }), model, system, history, tools: toolsFor(agentId, { db, weddingId, userId: user.id, conversationId: conversationId!, agentId, today }) })
+      result = await runAgent({ provider: anthropicProvider({ apiKey }), model, system, history, tools: toolsFor(agentId, { db, weddingId, userId: user.id, conversationId: conversationId!, agentId, today, embedder }) })
     } catch (e) {
       const code = e instanceof ProviderError ? e.message : 'ai_failed'
       await db.from('ai_usage_logs').insert({ wedding_id: weddingId, user_id: user.id, agent_id: agentId, model, status: 'error', error: code, duration_ms: Date.now() - started })

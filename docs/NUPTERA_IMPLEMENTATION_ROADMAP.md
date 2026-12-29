@@ -10,7 +10,7 @@ Principles: extend the existing Vite + React + Supabase app; no rewrite; each ph
 | D | AI Command Center `/app/ai` | **Basic version in this branch**: chat, agent picker, approvals, usage |
 | E | Specialised agents with NIA routing | Agents defined with prompts + tool allowlists in this branch; **automatic routing by NIA not built yet** |
 | F | Tool registry + approval engine | Registry and approval engine in this branch for **create task** and **save memory**; sending messages and changing budgets/vendors/timeline are not wired |
-| G | Persistent memory + pgvector | Wedding memory table, review/edit/delete in this branch; **semantic search not built** |
+| G | Persistent memory + pgvector | Built (branch `semantic-memory`, migration 012): memory notes can be added, edited and deleted by the couple, and the assistants find the notes closest in meaning to each question with pgvector; not yet run against a live database |
 | H | Background automations (daily briefing, budget alerts, RSVP/vendor follow-ups, weekly report) | Built (branch `nuptera-ai`, migration 010); not yet run against a live database |
 | I | Super Admin AI management (`/admin/ai`) | Built (branch `nuptera-ai`, migration 011); not yet run against a live database |
 | J | Testing, hardening, cost controls | Unit tests with each phase; live RLS/integration tests need a test Supabase project |

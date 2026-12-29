@@ -43,6 +43,8 @@ export default function AiCenter() {
   const [busy, setBusy] = useState(false)
   const [chatError, setChatError] = useState(null)
   const [memText, setMemText] = useState('')
+  const [editId, setEditId] = useState(null)
+  const [editText, setEditText] = useState('')
   const endRef = useRef(null)
 
   const { data, error, loading } = useAsync(async () => {
@@ -107,6 +109,12 @@ export default function AiCenter() {
   }
   const copyDraft = async (text) => {
     try { await navigator.clipboard.writeText(text); toast('Message copied. Paste it wherever you like.') } catch { toast('Could not copy. Select the text and copy it instead.', 'error') }
+  }
+  const saveMemory = async () => {
+    const content = editText.trim(); if (!content) return
+    const { error: e } = await supabase.from('ai_memory').update({ content }).eq('id', editId)
+    if (e) return toast('Could not save that note.', 'error')
+    setEditId(null); refresh()
   }
   const delMemory = async (id) => { const { error: e } = await supabase.from('ai_memory').delete().eq('id', id); if (e) toast('Could not delete that note.', 'error'); else refresh() }
   const delConv = async (id) => { const { error: e } = await supabase.from('ai_conversations').delete().eq('id', id); if (e) return toast('Could not delete that conversation.', 'error'); if (id === convId) newChat(); refresh() }
@@ -223,11 +231,18 @@ export default function AiCenter() {
             )}
           </Card>
           <Card title="Wedding memory">
-            <p className="mb-3 text-xs text-forest/60">Preferences and decisions the assistants can remember, such as your theme or colours. You control this list.</p>
+            <p className="mb-3 text-xs text-forest/60">Preferences and decisions the assistants can remember, such as your theme or colours. You control this list: edit or delete any note. The assistants look up the notes that match each question.</p>
             {!data?.memory?.length ? <Empty>Nothing saved yet.</Empty> : (
               <ul className="mb-3 space-y-2">{data.memory.map((m) => (
-                <li key={m.id} className="flex items-start gap-2 rounded-md bg-ivory px-3 py-2 text-sm text-forest"><span className="flex-1">{m.content}<span className="ml-1.5 text-[0.65rem] uppercase tracking-wide text-gold">{m.source === 'ai' ? 'approved suggestion' : 'you'}</span></span>
-                  <button type="button" aria-label="Delete this note" onClick={() => delMemory(m.id)} className="text-forest/40 hover:text-clay">×</button></li>))}</ul>
+                <li key={m.id} className="flex items-start gap-2 rounded-md bg-ivory px-3 py-2 text-sm text-forest">
+                  {editId === m.id ? (
+                    <div className="flex min-w-0 flex-1 flex-col gap-2"><label htmlFor={`mem-${m.id}`} className="sr-only">Edit note</label>
+                      <textarea id={`mem-${m.id}`} rows={2} maxLength={1000} value={editText} onChange={(e) => setEditText(e.target.value)} className="w-full rounded-md border border-line bg-warm px-2 py-1.5 text-sm text-forest outline-none focus:border-forest" />
+                      <span className="flex gap-2"><Btn variant="ghost" disabled={!editText.trim()} onClick={saveMemory}>Save</Btn><Btn variant="ghost" onClick={() => setEditId(null)}>Cancel</Btn></span></div>
+                  ) : (<>
+                    <span className="flex-1">{m.content}<span className="ml-1.5 text-[0.65rem] uppercase tracking-wide text-gold">{m.source === 'ai' ? 'approved suggestion' : 'you'}</span></span>
+                    {writable && <button type="button" aria-label="Edit this note" onClick={() => { setEditId(m.id); setEditText(m.content) }} className="text-xs text-forest/50 hover:text-forest">Edit</button>}
+                    <button type="button" aria-label="Delete this note" onClick={() => delMemory(m.id)} className="text-forest/40 hover:text-clay">×</button></>)}</li>))}</ul>
             )}
             <div className="flex gap-2"><label htmlFor="mem" className="sr-only">New note</label><input id="mem" value={memText} onChange={(e) => setMemText(e.target.value)} maxLength={1000} placeholder="e.g. We want sage green and gold" disabled={!writable}
               className="min-w-0 flex-1 rounded-md border border-line bg-warm px-3 py-2 text-sm text-forest outline-none focus:border-forest" /><Btn variant="ghost" disabled={!memText.trim() || !writable} onClick={addMemory}>Add</Btn></div>

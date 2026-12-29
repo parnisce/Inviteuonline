@@ -7,6 +7,28 @@ Key finding: the app is Vite + React (JavaScript) with Supabase Edge Functions, 
 ## Phase B: branding: done and merged
 All text, emails, SEO/AI files, favicon and share image say Nuptera. Migration 008 renames the stored site name.
 
+## Phase G (remainder): semantic memory: built on branch `semantic-memory` (2026-12-29)
+
+**Completed**
+- Migration `012_ai_semantic_memory.sql`: enables pgvector and adds `ai_memory_embeddings` (a search index, 384 numbers per note, rebuildable at any time), plus `ai_memories_to_embed`, `ai_store_embedding` and `ai_match_memories`. The index is closed to browsers (row-level security with no policies); the three functions are callable by the service role only.
+- Embeddings come from Supabase's built-in `gte-small` model inside the Edge Function runtime, so note text is not sent to any extra company and there is no extra bill.
+- `ai-chat` now shows the assistant the notes closest in meaning to the couple's question (plus a few of the newest), instead of just the newest 15. If the embedding model is unavailable, it silently falls back to the newest notes and chat still works.
+- New read tool `search_memories`, available to all six assistants, for looking up a topic such as "colours" or "dietary".
+- `cron` has a new `ai_embeddings` step that indexes new or edited notes, so the index stays current even for couples who haven't chatted lately.
+- `/app/ai`, Wedding memory card: couples can now **edit** a note as well as add and delete (edited notes are re-indexed automatically).
+
+**Modified files:** `supabase/functions/ai-chat/index.ts`, `supabase/functions/cron/index.ts`, `supabase/functions/_shared/ai/tools.ts`, `supabase/functions/_shared/ai/agents.ts`, `src/app/pages/AiCenter.jsx`, `supabase/ALL_IN_ORDER.sql`, docs and `DEPLOYMENT.md`.
+**New files:** `supabase/migrations/012_ai_semantic_memory.sql`, `supabase/functions/_shared/ai/embeddings.ts`, `tests/ai-memory.test.mjs`.
+
+**Tests performed:** 8 new tests (81 in total), all passing, using a fake database and a fake embedder: vectors are validated; new notes are embedded with their content hash and the store function never receives a wedding id; the closest note comes first without repeats; recall is scoped to one wedding; recall falls back to the newest notes when the model, the database or the embedder is missing; the new tool fences note text and works for every assistant; the SQL keeps the index closed, takes the wedding from the note row and rejects stale text. All SQL parses (430 statements). The edit flow was exercised in the browser against a stand-in database, with no console errors.
+
+**Not verified:** the SQL has not run on Postgres; the `gte-small` model has not been run (Deno and the Supabase runtime are not available here), so the Edge Function code that calls it has never executed; the real quality of the matches is unknown. The fake embedder in the tests only proves the plumbing.
+
+**Known limits:**
+- Only saved memory notes are searched. Past conversations and uploaded documents are not indexed.
+- `gte-small` is an English model, so notes written in Filipino or other languages will match less well. The newest-notes fallback still applies.
+- Search compares exactly within one wedding (no approximate index), which is fast for the few hundred notes a couple has.
+
 ## Phase I: Super Admin AI management: built on branch `nuptera-ai` (2026-12-29)
 
 **Completed**
@@ -76,7 +98,7 @@ All text, emails, SEO/AI files, favicon and share image say Nuptera. Migration 0
 - RLS has not been tested on a live database.
 
 **Known issues and not built**
-- Streaming, automatic NIA routing, pgvector semantic memory, image generation, background jobs (Phase H), admin AI pages (Phase I).
+- Streaming, automatic NIA routing, image generation. (Background jobs, admin AI pages and semantic memory were built in later phases, see above.)
 - Tools that edit budget, vendor or timeline records; sending any message.
 - On small screens the chat is placed first with CSS ordering, so keyboard tab order differs from the visual order.
 

@@ -4,10 +4,11 @@
 import { AGENT_TOOLS, type AgentId } from './agents.ts'
 import { budgetAlerts, budgetSummary, compareQuotations, fence, guestSummary, idempotencyKey, overdueTasks, pendingGuests, safeText, scheduleIssues, taskStats, validateAction, vendorOverview } from './logic.ts'
 import type { Tool } from './loop.ts'
+import { relevantMemories, type Embedder } from './embeddings.ts'
 
 // deno-lint-ignore no-explicit-any
 type Db = any
-export type ToolCtx = { db: Db; weddingId: string; userId: string; conversationId: string; agentId: AgentId; today: string }
+export type ToolCtx = { db: Db; weddingId: string; userId: string; conversationId: string; agentId: AgentId; today: string; embedder?: Embedder | null }
 
 const LIMIT = 60
 const obj = (properties: Record<string, unknown> = {}, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
@@ -117,6 +118,15 @@ const REGISTRY: Record<string, { description: string; schema: Record<string, unk
     description: 'Preferences and decisions the couple saved in their wedding memory.',
     schema: obj(),
     run: async (_a, c) => cap((await rows(c.db.from('ai_memory').select('kind,content,created_at').eq('wedding_id', c.weddingId).order('created_at', { ascending: false }).limit(100))).map((m) => ({ kind: m.kind, note: fence('saved_memory', m.content, 400) }))),
+  },
+  search_memories: {
+    description: 'Search the couple\'s saved wedding memory for notes related to a topic (for example "colours" or "dietary"). Returns the closest matches by meaning.',
+    schema: obj({ query: { type: 'string', maxLength: 300, description: 'What to look for, in a few words.' } }, ['query']),
+    run: async (a, c) => {
+      const q = safeText(a.query, 300); if (!q) return { error: 'query_required' }
+      const r = await relevantMemories(c.db, c.embedder, c.weddingId, q, { k: 8, recent: 0 })
+      return { search: r.mode === 'semantic' ? 'by meaning' : 'newest notes only (semantic search unavailable)', ...cap(r.rows.map((m) => ({ kind: m.kind, note: fence('saved_memory', m.content, 300), match: m.similarity ?? null }))) }
+    },
   },
   propose_create_task: {
     description: 'Propose adding a checklist task. This only creates a request that the couple must approve; the task does not exist until they do.',
