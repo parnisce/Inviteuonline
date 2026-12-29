@@ -26,6 +26,8 @@ const ERR = {
   forbidden: 'Only the couple can use the AI Copilot.',
   account_inactive: 'This account is not active.',
 }
+const SEVERITY_TONE = { urgent: 'red', attention: 'gold', info: 'green' }
+const KIND_LABEL = { briefing: 'Daily briefing', weekly_report: 'Weekly report', budget_alert: 'Budget', rsvp_followup: 'Guests', vendor_followup: 'Vendors', schedule_alert: 'Timeline' }
 const ACTION_BADGE = { pending: 'gold', executed: 'green', rejected: 'gray', expired: 'gray', failed: 'red', approved: 'green', executing: 'gold' }
 
 export default function AiCenter() {
@@ -43,14 +45,15 @@ export default function AiCenter() {
   const endRef = useRef(null)
 
   const { data, error, loading } = useAsync(async () => {
-    const [st, ag, cv, ac, me] = await Promise.all([
+    const [st, ag, cv, ac, me, rc] = await Promise.all([
       supabase.rpc('ai_status', { p_wedding: wedding.id }),
       supabase.from('ai_agents').select('id,name,title,description,enabled,sort').order('sort'),
       supabase.from('ai_conversations').select('id,agent_id,title,updated_at').eq('wedding_id', wedding.id).order('updated_at', { ascending: false }).limit(15),
       supabase.from('ai_action_requests').select('id,agent_id,action_type,title,description,status,expires_at,created_at,error').eq('wedding_id', wedding.id).order('created_at', { ascending: false }).limit(40),
       supabase.from('ai_memory').select('id,kind,content,source,created_at').eq('wedding_id', wedding.id).order('created_at', { ascending: false }),
+      supabase.from('ai_recommendations').select('id,kind,severity,title,body,draft,created_at').eq('wedding_id', wedding.id).eq('status', 'open').order('created_at', { ascending: false }).limit(20),
     ])
-    return { status: unwrap(st), agents: unwrap(ag), convs: unwrap(cv), actions: unwrap(ac), memory: unwrap(me) }
+    return { status: unwrap(st), agents: unwrap(ag), convs: unwrap(cv), actions: unwrap(ac), memory: unwrap(me), recs: unwrap(rc) }
   }, [wedding.id, tick])
 
   const agents = data?.agents ?? []
@@ -96,6 +99,14 @@ export default function AiCenter() {
     if (e) return toast('Could not save that note.', 'error')
     setMemText(''); refresh()
   }
+  const setRec = async (id, status) => {
+    const { error: e } = await supabase.rpc('ai_set_recommendation_status', { p_id: id, p_status: status })
+    if (e) return toast('Could not update that suggestion.', 'error')
+    refresh()
+  }
+  const copyDraft = async (text) => {
+    try { await navigator.clipboard.writeText(text); toast('Message copied. Paste it wherever you like.') } catch { toast('Could not copy. Select the text and copy it instead.', 'error') }
+  }
   const delMemory = async (id) => { const { error: e } = await supabase.from('ai_memory').delete().eq('id', id); if (e) toast('Could not delete that note.', 'error'); else refresh() }
   const delConv = async (id) => { const { error: e } = await supabase.from('ai_conversations').delete().eq('id', id); if (e) return toast('Could not delete that conversation.', 'error'); if (id === convId) newChat(); refresh() }
 
@@ -113,6 +124,22 @@ export default function AiCenter() {
       <PageHeader title="AI Copilot" subtitle="Ask Nuptera’s assistants about your wedding. They read your real checklist, budget, guests and vendors, and anything they want to change waits for your approval."
         actions={st && <span className="rounded-full bg-sage px-3 py-1 text-xs font-semibold text-forest">{st.limit ? `${Math.max(0, st.limit - st.used)} of ${st.limit} messages left this month` : 'No messages on this plan'}</span>} />
       {banner && <div className="mb-5 rounded-lg border border-gold/50 bg-gold/10 px-4 py-3 text-sm text-forest">{banner.text} {banner.link && <Link to="/app/subscription" className="font-semibold underline">See plans</Link>}</div>}
+
+      <Card title="From your assistants" className="mb-5">
+        {!data?.recs?.length ? <p className="text-sm text-forest/60">Your daily briefing and any reminders appear here each morning once the AI Copilot is switched on. Nuptera prepares them from your own records and never sends anything for you.</p> : (
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {data.recs.map((r) => (
+              <li key={r.id} className="min-w-0 rounded-lg border border-line bg-ivory p-4">
+                <div className="flex flex-wrap items-center gap-2"><Badge tone={SEVERITY_TONE[r.severity]}>{r.severity}</Badge><span className="text-[0.7rem] uppercase tracking-wider text-gold">{KIND_LABEL[r.kind] ?? r.kind}</span><span className="text-xs text-forest/50">{ago(r.created_at)}</span></div>
+                <p className="mt-1.5 text-sm font-semibold text-forest">{r.title}</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-forest/80">{r.body}</p>
+                {r.draft && <div className="mt-2.5 rounded-md border border-dashed border-line bg-warm p-3"><p className="whitespace-pre-wrap text-xs leading-relaxed text-forest/80">{r.draft}</p><Btn variant="ghost" className="mt-2 !px-2.5 !py-1 text-xs" onClick={() => copyDraft(r.draft)}>Copy message</Btn></div>}
+                <div className="mt-3 flex gap-2"><Btn variant="ghost" className="!px-2.5 !py-1 text-xs" disabled={!writable} onClick={() => setRec(r.id, 'done')}>Mark done</Btn><Btn variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => setRec(r.id, 'dismissed')}>Dismiss</Btn></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[17rem_minmax(0,1fr)_21rem]">
         {/* Assistants and conversations */}

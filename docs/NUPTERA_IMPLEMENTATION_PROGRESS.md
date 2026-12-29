@@ -7,6 +7,25 @@ Key finding: the app is Vite + React (JavaScript) with Supabase Edge Functions, 
 ## Phase B: branding: done and merged
 All text, emails, SEO/AI files, favicon and share image say Nuptera. Migration 008 renames the stored site name.
 
+## Phase H: background automations: built on branch `nuptera-ai` (2026-12-29)
+
+**Completed**
+- Migration `010_ai_automations.sql`: `ai_jobs` (durable, idempotent, retried with back-off) and `ai_recommendations`, with RLS and five service-role functions plus one couple-facing status function.
+- `_shared/ai/automations.ts` (pure logic: daily briefing, budget alerts, RSVP and vendor follow-ups with copy-paste templates, schedule alerts, weekly report) and `_shared/ai/runner.ts` (claim, run, notify, finish). Wired into the existing `cron` function as the `ai_automations` step.
+- `/app/ai` shows "From your assistants" with Copy message, Mark done and Dismiss.
+- The automations use no AI model and send nothing outside Nuptera; they run only when `ai_enabled` is true and the plan includes `ai_copilot`.
+
+**Modified files:** `supabase/functions/cron/index.ts`, `supabase/functions/_shared/ai/logic.ts` (exports two date helpers), `src/app/pages/AiCenter.jsx`, `supabase/ALL_IN_ORDER.sql`, the AI docs.
+**New files:** `supabase/migrations/010_ai_automations.sql`, `supabase/functions/_shared/ai/{automations,runner}.ts`, `tests/ai-automations.test.mjs`.
+
+**Tests performed:** 16 new unit tests, all passing: exact figures in briefings and the weekly report, no contact details in any output, week labels matching Postgres, stable and unique dedupe keys, the 12-item cap, scoping to the job's wedding, no duplicate notification on retry, a failed job is reported and writes nothing, nothing is queued before 06:00 Manila time. Migration 010 and `ALL_IN_ORDER.sql` parse as valid SQL. The new panel was rendered against a stand-in database at 390 and 1440 px (no sideways overflow).
+
+**Not verified:** the SQL functions (`ai_enqueue_automations`, `ai_claim_jobs`, `ai_finish_job`) have not run on Postgres, so the `for update skip locked` claim, the retry timing and the ISO-week keys in SQL are untested there. The cron step has not been deployed or run.
+
+**Known limits:** the weekly report cannot say what was completed this week (no completion date is stored); vendor and schedule checks are limited by the data (no event durations); there is no send action, so reminders are templates the couple copies; notifications are in-app only.
+
+**Decisions needed:** whether approved reminders should ever be sent by Nuptera (and by which channel), and whether the briefing should also be emailed.
+
 ## Phases C-G foundation: built on branch `nuptera-ai` (2026-12-29)
 
 **Completed**

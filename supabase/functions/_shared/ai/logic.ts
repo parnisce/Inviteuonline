@@ -21,8 +21,8 @@ export function fence(source: string, text: unknown, max = 600): string {
   return `<untrusted_data source="${source.replace(/[^a-z0-9_ -]/gi, '')}">${body}</untrusted_data>`
 }
 
-const iso = (d: string | null | undefined) => (d ? String(d).slice(0, 10) : null)
-const dayDiff = (from: string, to: string) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000)
+export const iso = (d: string | null | undefined) => (d ? String(d).slice(0, 10) : null)
+export const dayDiff = (from: string, to: string) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000)
 
 type Row = Record<string, any>
 

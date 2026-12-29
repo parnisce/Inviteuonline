@@ -2,6 +2,7 @@
 import { admin, appUrl, env, json } from '../_shared/common.ts'
 import { timingSafeEqual } from '../_shared/crypto.ts'
 import { renderEmail } from '../_shared/emails.ts'
+import { runAutomations } from '../_shared/ai/runner.ts'
 
 Deno.serve(async (req) => {
   const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -11,6 +12,7 @@ Deno.serve(async (req) => {
 
   await step('lifecycle', async () => { const { data, error } = await db.rpc('process_subscription_lifecycle'); if (error) throw error; return data })
   await step('reminders', async () => { const { data, error } = await db.rpc('queue_rsvp_reminders'); if (error) throw error; return data })
+  await step('ai_automations', () => runAutomations(db, new Date(), appUrl()))
   await step('storage', async () => { const { error } = await db.rpc('recalc_storage'); if (error) throw error; return 'ok' })
 
   await step('renewals', async () => {

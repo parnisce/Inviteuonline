@@ -23,5 +23,13 @@
 ## Constraints
 Status and role checks, length limits, `unique (wedding_id, idempotency_key)` and indexes on wedding, conversation and time. Insert, update and delete are revoked from the browser role on every table the AI or approval flow owns.
 
+## Automations (migration `010_ai_automations.sql`)
+| Table | Purpose | Who can read | Who can write |
+|---|---|---|---|
+| `ai_recommendations` | Briefings, alerts, follow-ups and weekly reports: kind, severity, title, body, optional copy-paste `draft`, `dedupe_key`, status open, dismissed or done | couple of the wedding | Edge Function only; the couple can change only the status, through `ai_set_recommendation_status` |
+| `ai_jobs` | Durable queue: kind, period key, status, attempts, run-after, last error, result. `unique (wedding_id, kind, period_key)` | super admin | database functions only |
+
+Functions (service role only): `ai_enqueue_automations`, `ai_claim_jobs`, `ai_finish_job`, `ai_prune_automations` (removes finished jobs after 60 days and closed recommendations after 120). `ai_set_recommendation_status` is the only one callable by signed-in users.
+
 ## Not created yet (from the master prompt)
-`ai_agent_tools` (allow-lists live in code), `ai_approvals` (decision fields are on the request row), `ai_memory_embeddings` (needs pgvector), `ai_recommendations`, `ai_jobs`, `ai_feedback`.
+`ai_agent_tools` (allow-lists live in code), `ai_approvals` (decision fields are on the request row), `ai_memory_embeddings` (needs pgvector), `ai_feedback`.

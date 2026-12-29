@@ -11,7 +11,7 @@ Principles: extend the existing Vite + React + Supabase app; no rewrite; each ph
 | E | Specialised agents with NIA routing | Agents defined with prompts + tool allowlists in this branch; **automatic routing by NIA not built yet** |
 | F | Tool registry + approval engine | Registry and approval engine in this branch for **create task** and **save memory**; sending messages and changing budgets/vendors/timeline are not wired |
 | G | Persistent memory + pgvector | Wedding memory table, review/edit/delete in this branch; **semantic search not built** |
-| H | Background automations (daily briefing, budget alerts, RSVP/vendor follow-ups, weekly report) | Not started |
+| H | Background automations (daily briefing, budget alerts, RSVP/vendor follow-ups, weekly report) | Built (branch `nuptera-ai`, migration 010); not yet run against a live database |
 | I | Super Admin AI management (`/admin/ai`) | Not started (usage is logged so it can be built) |
 | J | Testing, hardening, cost controls | Unit tests with each phase; live RLS/integration tests need a test Supabase project |
 

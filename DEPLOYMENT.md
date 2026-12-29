@@ -83,3 +83,5 @@ npm run deploy                 # Cloudflare (wrangler)  — or push to Vercel
 6. Update the Privacy Policy: conversations are sent to the AI provider.
 
 To turn it off at any time, set `ai_enabled` back to `false`.
+
+**Daily briefings and weekly reports (migration 010).** No extra secrets and no new schedule: they run as the `ai_automations` step of the existing `cron` function (the same `CRON_SECRET` and the same 5-minute schedule). Run `supabase/migrations/010_ai_automations.sql`, redeploy `cron`, and they start once `ai_enabled` is true. They use no AI provider quota and send nothing outside Nuptera. To check them: Supabase → Table editor → `ai_jobs` (look for `status = 'failed'` and the `last_error` column).
