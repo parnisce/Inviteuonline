@@ -143,3 +143,17 @@ service-role-only `submit_inquiry` with validation, a per-address limit of 5 an 
 `src/pages/Contact.jsx` (public `/contact`), `src/pages/AdminLogin.jsx` (`/admin/login`), `src/admin/pages/Users.jsx`, an Inquiries page in `Resources.jsx`, `tests/admin-inquiries.test.mjs`.
 **Modified:** admin sidebar and routes, the route guard (signed-out visitors to `/admin` go to `/admin/login`), admin sign-out, the footer Contact link (now `/contact`), `tests/db/security.sql` (324 database checks pass).
 Not verified: the Edge Function on Deno, a real Cloudflare check, and a real sign-in on `/admin/login` (the browser checks used stand-in data). No email notification for new inquiries yet.
+
+## Admin redesign: a simpler CRM-style workspace (2026-12-29)
+
+The admin area was rebuilt around what an operator does each day, with its layout (not its assets or text) modelled on a CRM dashboard.
+**New:** `supabase/migrations/017_admin_attention.sql` (`admin_attention()`: five counts only, super-admin only), `src/admin/nav.js` (the grouped sidebar and top-bar titles),
+`src/admin/AdminIcons.jsx`, `tests/admin-nav.test.mjs`.
+**Rewritten:** `src/admin/AdminLayout.jsx` (light sidebar in groups: Inbox, People, Revenue, Content, Insights, System; counts on Inquiries, Support tickets and Subscriptions; collapsible groups;
+top bar with a title, user search that opens All users filtered, a bell with the total needing attention, an account menu; phone drawer) and `src/admin/pages/Overview.jsx`
+(four KPI cards with month-on-month change and a small trend, revenue with 3M/6M/1Y tabs, a "Needs your attention" list that links to the right page, recent sign-ups, latest inquiries, plan and trial charts).
+**Modified:** card styling in `ui.jsx`, `Charts.jsx` (area and sparkline helpers), `DataTable.jsx` (an `initialSearch` prop) and `Users.jsx` (reads `?q=`), `tests/db/security.sql` (section H, 8 checks; 332 database checks pass),
+`tests/admin-inquiries.test.mjs`. Every existing admin page and route is unchanged, and no server-side permission was loosened.
+Checked in a browser against stand-in data at 1440px and 375px: all 18 admin pages load with no sideways scrolling or console errors, and the range tabs, search, group collapse, account menu and phone drawer work.
+Not verified: a real super-admin sign-in against Supabase, and the drawer slide animation (the browser pane was hidden, so transitions did not run; the open and closed positions were checked with the transition off).
+Limits: the KPI change figures compare the last two months of the existing 12-month series, so they are rough early in a month. The search box searches users only.

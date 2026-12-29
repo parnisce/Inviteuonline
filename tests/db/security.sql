@@ -283,3 +283,29 @@ select t.ok('a couple cannot change an inquiry (0 rows)', t.affected($$update pu
 select t.ok('a couple cannot delete an inquiry (0 rows)', t.affected($$delete from public.contact_inquiries$$) = 0);
 reset role;
 truncate public.rate_limits;
+
+\echo
+\echo === H. Admin attention report (migration 017) ===
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+delete from public.contact_inquiries; delete from public.support_tickets;
+set role anon;
+select t.denied('anon cannot run the attention report', $$select public.admin_attention()$$);
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.denied('a couple cannot run the attention report', $$select public.admin_attention()$$);
+reset role;
+insert into public.contact_inquiries (name, email, message, status) values ('A', 'a@a.test', 'one', 'new'), ('B', 'b@b.test', 'two', 'new'), ('C', 'c@c.test', 'three', 'replied');
+insert into public.support_tickets (subject, status) values ('s1', 'open'), ('s2', 'pending'), ('s3', 'resolved');
+update public.subscriptions set status = 'trialing', trial_ends_at = now() + interval '3 days' where user_id = '00000000-0000-0000-0000-0000000000a1';
+update public.subscriptions set status = 'past_due' where user_id = '00000000-0000-0000-0000-0000000000a3';
+update auth.users set email_confirmed_at = null, created_at = now() - interval '5 days' where email = 'stranger@t.test';
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', false);
+select t.ok('new inquiries are counted (2 new of 3)', (public.admin_attention() ->> 'new_inquiries')::int = 2);
+select t.ok('open and pending tickets are counted (2 of 3)', (public.admin_attention() ->> 'open_tickets')::int = 2);
+select t.ok('past-due subscriptions are counted', (public.admin_attention() ->> 'past_due')::int >= 1);
+select t.ok('trials ending within 7 days are counted', (public.admin_attention() ->> 'trials_ending')::int >= 1);
+select t.ok('accounts unverified for over two days are counted', (public.admin_attention() ->> 'unverified')::int >= 1);
+select t.ok('the report holds only counts (no personal data)', (select bool_and(jsonb_typeof(v) = 'number') from jsonb_each(public.admin_attention()) e(k, v)));
+reset role;
+delete from public.contact_inquiries; delete from public.support_tickets;

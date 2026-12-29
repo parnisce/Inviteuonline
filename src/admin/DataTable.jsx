@@ -3,8 +3,8 @@ import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel
 import { Empty } from './ui'
 
 /** Searchable, sortable, paginated table (TanStack Table). `columns` are TanStack column defs. */
-export default function DataTable({ data, columns, searchPlaceholder = 'Search…', empty = 'Nothing here yet.', toolbar, pageSize = 10 }) {
-  const [filter, setFilter] = useState('')
+export default function DataTable({ data, columns, searchPlaceholder = 'Search…', empty = 'Nothing here yet.', toolbar, pageSize = 10, initialSearch = '' }) {
+  const [filter, setFilter] = useState(initialSearch)
   const [sorting, setSorting] = useState([])
   const memoCols = useMemo(() => columns, [columns])
   const table = useReactTable({
@@ -22,7 +22,7 @@ export default function DataTable({ data, columns, searchPlaceholder = 'Search�
         <div className="flex gap-2">{toolbar}</div>
       </div>
       {data.length === 0 ? <Empty>{empty}</Empty> : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-warm">
+        <div className="overflow-x-auto rounded-xl border border-line bg-warm">
           <table className="w-full text-left text-sm">
             <thead className="bg-sage/50 text-xs uppercase tracking-wide text-forest/70">
               {table.getHeaderGroups().map((hg) => (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import useAsync, { unwrap } from '../useAsync'
 import DataTable from '../DataTable'
@@ -13,6 +13,7 @@ const ROLE_LABEL = { super_admin: 'Super admin', couple_owner: 'Couple', couple_
 export default function Users() {
   const { data, error, loading, reload } = useAsync(async () => unwrap(await supabase.rpc('admin_users')), [])
   const [role, setRole] = useState('all')
+  const [params] = useSearchParams()
   const rows = useMemo(() => (data ?? []).filter((r) => role === 'all' || r.roles.includes(role)), [data, role])
   const count = (r) => (data ?? []).filter((x) => x.roles.includes(r)).length
   const columns = useMemo(() => [
@@ -38,7 +39,7 @@ export default function Users() {
             <StatCard label="Administrators" value={count('super_admin')} />
             <StatCard label="Email not verified" value={data.filter((r) => !r.email_confirmed).length} />
           </div>
-          <DataTable data={rows} columns={columns} searchPlaceholder="Search name, email, plan…" empty="No accounts match."
+          <DataTable data={rows} columns={columns} initialSearch={params.get('q') ?? ''} searchPlaceholder="Search name, email, plan…" empty="No accounts match."
             toolbar={<div className="flex items-center gap-2">
               <label className="sr-only" htmlFor="role-filter">Filter by role</label>
               <select id="role-filter" value={role} onChange={(e) => setRole(e.target.value)} className="rounded-md border border-line bg-warm px-3 py-2 text-sm text-forest">

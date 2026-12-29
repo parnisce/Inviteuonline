@@ -32,14 +32,14 @@ export function PageHeader({ title, subtitle, actions }) {
 }
 
 export const Card = ({ title, action, children, className = '' }) => (
-  <section className={`rounded-xl border border-line bg-warm p-5 ${className}`}>
+  <section className={`rounded-2xl border border-line bg-warm p-5 shadow-[0_1px_2px_rgba(16,47,38,0.04)] ${className}`}>
     {(title || action) && <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-semibold text-forest">{title}</h2>{action}</div>}
     {children}
   </section>
 )
 
 export const StatCard = ({ label, value, hint }) => (
-  <div className="rounded-xl border border-line bg-warm p-4">
+  <div className="rounded-2xl border border-line bg-warm p-4 shadow-[0_1px_2px_rgba(16,47,38,0.04)]">
     <p className="text-xs font-medium text-forest/65">{label}</p>
     <p className="mt-1 font-display text-3xl font-semibold text-forest">{value}</p>
     {hint && <p className="mt-0.5 text-xs text-forest/50">{hint}</p>}

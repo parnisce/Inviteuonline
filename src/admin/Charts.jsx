@@ -40,3 +40,18 @@ export const PlanPie = ({ data }) => {
     </Frame>
   )
 }
+
+/** A bare area chart (no card around it), for the dashboard. */
+export const AreaTrend = ({ data, fmt = (v) => `₱${Number(v).toLocaleString()}`, height = 260 }) => (
+  hasData(data, ['value'])
+    ? <div style={{ height }}><ResponsiveContainer width="100%" height="100%"><AreaChart data={data}><CartesianGrid stroke={C.line} vertical={false} strokeDasharray="3 4" /><XAxis dataKey="month" {...axis} /><YAxis {...axis} width={48} /><Tooltip {...tip} formatter={(v) => fmt(v)} />
+        <Area dataKey="value" stroke={C.forest} fill={C.sage} fillOpacity={0.3} strokeWidth={2} /></AreaChart></ResponsiveContainer></div>
+    : <div style={{ height }}><Empty>No data yet.</Empty></div>
+)
+
+/** A tiny trend line under a KPI number. */
+export const Spark = ({ data, color = C.forest }) => (
+  hasData(data, ['value'])
+    ? <div className="h-10 w-full" aria-hidden="true"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}><Area dataKey="value" stroke={color} fill={color} fillOpacity={0.12} strokeWidth={1.8} dot={false} isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
+    : <div className="h-10" />
+)
