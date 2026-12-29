@@ -7,6 +7,17 @@ Key finding: the app is Vite + React (JavaScript) with Supabase Edge Functions, 
 ## Phase B: branding: done and merged
 All text, emails, SEO/AI files, favicon and share image say Nuptera. Migration 008 renames the stored site name.
 
+## Review and database verification (2026-12-29)
+
+Full review recorded in `docs/NUPTERA_REVIEW.md`. Headlines: all SQL now runs on a real Postgres 16 with pgvector via `npm run test:db`
+(272 checks, including permissions and tenant isolation, all passing); one real bug found and fixed (admin charts skipped quiet days,
+migration `013_ai_admin_series.sql`); five type errors fixed; all Edge Functions type-check. The earlier "SQL has not run on Postgres"
+caveat no longer applies to the schema and functions. It still applies to Supabase Auth and Storage themselves, Deno, the embedding
+model and the AI provider.
+
+**New files:** `supabase/migrations/013_ai_admin_series.sql`, `tests/db/` (bootstrap, functional, security, runner, README), `docs/NUPTERA_REVIEW.md`.
+**Modified:** `supabase/functions/_shared/ai/runner.ts`, `supabase/functions/_shared/ai/embeddings.ts`, `supabase/ALL_IN_ORDER.sql`, `package.json` (`test:db`), `tests/ai-admin.test.mjs`, `DEPLOYMENT.md`.
+
 ## Phase G (remainder): semantic memory: built on branch `semantic-memory` (2026-12-29)
 
 **Completed**

@@ -54,3 +54,12 @@ test('the admin page never queries private AI tables', () => {
   assert.match(page, /rpc\('admin_ai_overview'/); assert.match(page, /rpc\('admin_ai_security'/)
 })
 test('the migration is part of the combined SQL file', () => { assert.ok(all.includes('-- ===== supabase/migrations/011_ai_admin.sql =====')) })
+
+const series = readFileSync(new URL('../supabase/migrations/013_ai_admin_series.sql', import.meta.url), 'utf8')
+test('013: the overview charts have one point per day and keep the super-admin guard and grants', () => {
+  assert.equal((series.match(/generate_series\(first_day/g) ?? []).length, 2)
+  assert.match(series, /if not public\.is_super_admin\(\) then raise exception 'forbidden'/)
+  assert.match(series, /revoke all on function public\.admin_ai_overview\(integer\) from public, anon;/)
+  assert.match(series, /grant execute on function public\.admin_ai_overview\(integer\) to authenticated;/)
+  assert.ok(all.includes('-- ===== supabase/migrations/013_ai_admin_series.sql ====='))
+})

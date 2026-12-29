@@ -77,7 +77,7 @@ export async function relevantMemories(db: Db, embedder: Embedder | null | undef
     const matched = ((data ?? []) as { id: string; kind: string; content: string; similarity: number }[]).map((m) => ({ id: m.id, kind: m.kind, content: m.content, similarity: Math.round(m.similarity * 1000) / 1000 }))
     if (!matched.length) return { mode: 'recent', rows: await newest(fallback) }
     const seen = new Set(matched.map((m) => m.id))
-    const extra = (await newest(recent + matched.length)).filter((m) => !seen.has(m.id)).slice(0, recent)
+    const extra = (await newest(recent + matched.length)).filter((m) => !seen.has(m.id as string)).slice(0, recent)
     return { mode: 'semantic', rows: [...matched, ...extra] }
   } catch {
     return { mode: 'recent', rows: await newest(fallback) }

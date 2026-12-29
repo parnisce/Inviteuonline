@@ -84,6 +84,8 @@ npm run deploy                 # Cloudflare (wrangler)  — or push to Vercel
 
 To turn it off at any time, set `ai_enabled` back to `false`.
 
+**Admin chart fix (migration 013).** Run `supabase/migrations/013_ai_admin_series.sql` (it replaces one admin report function, safe to re-run). Nothing to redeploy.
+
 **Semantic memory (migration 012).** Run `supabase/migrations/012_ai_semantic_memory.sql` (it enables the `vector` extension; Supabase allows this on all plans) and redeploy `ai-chat` and `cron`. No new secrets. The first time a couple chats, or when `cron` next runs, their saved notes are indexed. Check Edge Function logs for `embeddings_unavailable` once: if it appears, the built-in model is not available in your region and chat quietly falls back to showing the newest notes.
 
 **Admin AI Management (migration 011).** Run `supabase/migrations/011_ai_admin.sql` and redeploy `ai-chat` (it now checks the per-agent monthly cap). Then open Admin → AI Management. The AI switch is there too (it asks you to confirm). To see estimated costs, set the function secrets `AI_PRICE_IN_PER_MTOK` and `AI_PRICE_OUT_PER_MTOK` to your provider's prices per million tokens; without them cost shows $0 but tokens are still counted.
