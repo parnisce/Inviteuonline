@@ -73,3 +73,15 @@ npm run deploy                 # Cloudflare (wrangler)  — or push to Vercel
 - **Refunds** are done in the provider dashboard; mark the payment `refunded` in Admin → Payments.
 - **Dead emails** (5 failed attempts) show as `status = 'dead'` in `email_queue` with the last error.
 - Public guest photo uploads are capped at 5 MB/image by the bucket and count against the plan's storage limit.
+
+## 6. AI Copilot (optional; off until you switch it on)
+1. Run `supabase/migrations/009_ai_foundation.sql` (it is also in `ALL_IN_ORDER.sql`).
+2. Deploy the two functions: `supabase functions deploy ai-chat ai-approve`.
+3. Set the secret `ANTHROPIC_API_KEY` (Supabase → Edge Functions → Secrets, or `supabase secrets set`). Optional: `AI_MODEL`, `AI_PRICE_IN_PER_MTOK` and `AI_PRICE_OUT_PER_MTOK` (your provider's per-million-token prices, so an estimated cost is recorded; without them cost shows 0 but tokens are still logged).
+4. **Set a monthly spending limit in the AI provider's console first.**
+5. Admin → Platform Settings: set `ai_enabled` to `true`. Admin → Plans: check "AI messages per month" for each plan.
+6. Update the Privacy Policy: conversations are sent to the AI provider.
+
+To turn it off at any time, set `ai_enabled` back to `false`.
+
+**Daily briefings and weekly reports (migration 010).** No extra secrets and no new schedule: they run as the `ai_automations` step of the existing `cron` function (the same `CRON_SECRET` and the same 5-minute schedule). Run `supabase/migrations/010_ai_automations.sql`, redeploy `cron`, and they start once `ai_enabled` is true. They use no AI provider quota and send nothing outside Nuptera. To check them: Supabase → Table editor → `ai_jobs` (look for `status = 'failed'` and the `last_error` column).

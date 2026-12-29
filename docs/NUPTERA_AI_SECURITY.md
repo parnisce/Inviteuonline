@@ -1,0 +1,20 @@
+# Nuptera · AI security
+
+| Threat | Control | Verified by |
+|---|---|---|
+| Reading another wedding's data | `ai_authorize` proves owner or partner membership in SQL; tools use only that wedding id; tables have RLS | Unit test: tools ignore a model-supplied `wedding_id`. **RLS not yet tested on a live database** |
+| Browser tampering with AI data | writes revoked from `authenticated`; all writes go through the service role | Migration review; live check pending |
+| Model tries to change data | write tools only create requests; execution happens in `ai_resolve_action` after a human decision | Unit test: a proposal never touches `tasks` |
+| Approving twice, after reject, or after expiry | row lock and status check; unique idempotency key; expiry check | SQL review. **The SQL has not been executed against Postgres yet** |
+| Approver lost access or subscription lapsed | membership and `wedding_writable` re-checked at execution time | SQL review |
+| Prompt injection through vendor notes, guest messages or memory | fenced as `<untrusted_data>` with closing tags neutralised; system rules say it is data; the model has no tool that sends, pays or publishes | Unit tests for fencing. **Model behaviour under attack not tested** |
+| Runaway cost | master switch, per-plan monthly quota, 20 requests per minute, at most 5 steps and 8 tool calls, output caps, usage logging | Unit tests for the limits |
+| Secret exposure | key read from Edge Function environment only, sent in a header, never logged or returned | Unit test |
+| Wrong numbers | totals computed in code; the model is told to use tool figures only | Unit tests on the arithmetic. Model compliance is not guaranteed |
+| Admin snooping | admins can read usage and execution logs, **not** conversations or memory | Policies |
+
+## Residual risks
+- The model can still write inaccurate prose around correct numbers.
+- Vendor and guest text is treated as untrusted but is still shown to the model.
+- Conversation text is sent to the AI provider. **Update the Privacy Policy before enabling.**
+- There is no abuse detection beyond the rate limits.

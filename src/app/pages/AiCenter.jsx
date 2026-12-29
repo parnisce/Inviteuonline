@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { supabase } from '@/lib/supabase'
+import { callFunction } from '@/lib/fn'
+import useAsync, { unwrap } from '@/admin/useAsync'
+import { Badge, Btn, Card, Empty, ErrorBox, PageHeader, useToast } from '@/admin/ui'
+import { ago, dateFmt } from '@/admin/fmt'
+import { useWedding } from '../WeddingContext'
+
+const PROMPTS = {
+  nia: ['What should we focus on this week?', 'Review our overall wedding progress.', 'What is overdue or coming up soon?'],
+  budget: ['How is our budget looking?', 'Which categories are over their estimate?', 'What payments are due in the next 30 days?'],
+  vera: ['Which vendors are still missing a quotation or contract?', 'Compare the quotations we have by category.', 'Draft an inquiry message for our florist.'],
+  gia: ['Who has not replied to our invitation yet?', 'Draft a friendly RSVP reminder I can copy.', 'How many guests are confirmed so far?'],
+  lumi: ['Suggest three colour palettes for our style.', 'Write a short welcome message for our wedding website.', 'Give me decoration ideas that fit our theme.'],
+  eli: ['Check our wedding-day timeline for problems.', 'What is missing from our schedule?', 'Suggest a preparation checklist for the morning of the wedding.'],
+}
+const ERR = {
+  ai_disabled: 'The AI Copilot is not switched on for this site yet.',
+  plan_required: 'The AI Copilot is included in the Pro and Premium plans.',
+  quota_exceeded: 'You have used all of this month’s AI messages.',
+  rate_limited: 'You are sending messages too quickly. Please wait a minute.',
+  ai_not_configured: 'The AI Copilot is switched on but not connected to an AI provider yet.',
+  ai_unavailable: 'The AI service did not respond. Please try again in a moment.',
+  agent_disabled: 'That assistant is turned off right now.',
+  forbidden: 'Only the couple can use the AI Copilot.',
+  account_inactive: 'This account is not active.',
+}
+const SEVERITY_TONE = { urgent: 'red', attention: 'gold', info: 'green' }
+const KIND_LABEL = { briefing: 'Daily briefing', weekly_report: 'Weekly report', budget_alert: 'Budget', rsvp_followup: 'Guests', vendor_followup: 'Vendors', schedule_alert: 'Timeline' }
+const ACTION_BADGE = { pending: 'gold', executed: 'green', rejected: 'gray', expired: 'gray', failed: 'red', approved: 'green', executing: 'gold' }
+
+export default function AiCenter() {
+  const { wedding, writable } = useWedding()
+  const toast = useToast()
+  const [tick, setTick] = useState(0)
+  const refresh = () => setTick((t) => t + 1)
+  const [agentId, setAgentId] = useState('nia')
+  const [convId, setConvId] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [chatError, setChatError] = useState(null)
+  const [memText, setMemText] = useState('')
+  const endRef = useRef(null)
+
+  const { data, error, loading } = useAsync(async () => {
+    const [st, ag, cv, ac, me, rc] = await Promise.all([
+      supabase.rpc('ai_status', { p_wedding: wedding.id }),
+      supabase.from('ai_agents').select('id,name,title,description,enabled,sort').order('sort'),
+      supabase.from('ai_conversations').select('id,agent_id,title,updated_at').eq('wedding_id', wedding.id).order('updated_at', { ascending: false }).limit(15),
+      supabase.from('ai_action_requests').select('id,agent_id,action_type,title,description,status,expires_at,created_at,error').eq('wedding_id', wedding.id).order('created_at', { ascending: false }).limit(40),
+      supabase.from('ai_memory').select('id,kind,content,source,created_at').eq('wedding_id', wedding.id).order('created_at', { ascending: false }),
+      supabase.from('ai_recommendations').select('id,kind,severity,title,body,draft,created_at').eq('wedding_id', wedding.id).eq('status', 'open').order('created_at', { ascending: false }).limit(20),
+    ])
+    return { status: unwrap(st), agents: unwrap(ag), convs: unwrap(cv), actions: unwrap(ac), memory: unwrap(me), recs: unwrap(rc) }
+  }, [wedding.id, tick])
+
+  const agents = data?.agents ?? []
+  const agent = agents.find((a) => a.id === agentId)
+  const pending = (data?.actions ?? []).filter((a) => a.status === 'pending' && new Date(a.expires_at) > new Date())
+  const history = (data?.actions ?? []).filter((a) => a.status !== 'pending' || new Date(a.expires_at) <= new Date())
+  const st = data?.status
+  const usable = st?.enabled && st?.allowed && (st?.limit ?? 0) > (st?.used ?? 0)
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages, busy])
+
+  const openConv = useCallback(async (c) => {
+    setConvId(c.id); setAgentId(c.agent_id); setChatError(null)
+    const { data: ms, error: e } = await supabase.from('ai_messages').select('id,role,content,created_at').eq('conversation_id', c.id).order('created_at')
+    if (e) return toast('Could not load that conversation.', 'error')
+    setMessages(ms)
+  }, [toast])
+  const newChat = () => { setConvId(null); setMessages([]); setChatError(null) }
+
+  const send = async (text) => {
+    const message = (text ?? draft).trim()
+    if (!message || busy) return
+    setBusy(true); setChatError(null); setDraft('')
+    setMessages((m) => [...m, { id: `u${Date.now()}`, role: 'user', content: message }])
+    const { data: r, error: e } = await callFunction('ai-chat', { wedding_id: wedding.id, agent_id: agentId, message, conversation_id: convId })
+    setBusy(false)
+    if (e) { setChatError(ERR[e] ?? 'Something went wrong. Please try again.'); refresh(); return }
+    setConvId(r.conversation_id)
+    setMessages((m) => [...m, { id: `a${Date.now()}`, role: 'assistant', content: r.reply }])
+    refresh()
+  }
+
+  const decide = async (a, decision) => {
+    const { data: r, error: e } = await callFunction('ai-approve', { action_id: a.id, decision })
+    if (e) toast(e === 'expired' ? 'That request has expired.' : e === 'subscription_inactive' ? 'Your subscription is not active, so changes are paused.' : 'Could not complete that. Please try again.', 'error')
+    else toast(decision === 'approve' ? (r.status === 'executed' ? 'Approved and done.' : 'Approved.') : 'Request rejected.')
+    refresh()
+  }
+
+  const addMemory = async () => {
+    const content = memText.trim(); if (!content) return
+    const { error: e } = await supabase.from('ai_memory').insert({ wedding_id: wedding.id, content, kind: 'fact', source: 'user', created_by: (await supabase.auth.getUser()).data.user?.id })
+    if (e) return toast('Could not save that note.', 'error')
+    setMemText(''); refresh()
+  }
+  const setRec = async (id, status) => {
+    const { error: e } = await supabase.rpc('ai_set_recommendation_status', { p_id: id, p_status: status })
+    if (e) return toast('Could not update that suggestion.', 'error')
+    refresh()
+  }
+  const copyDraft = async (text) => {
+    try { await navigator.clipboard.writeText(text); toast('Message copied. Paste it wherever you like.') } catch { toast('Could not copy. Select the text and copy it instead.', 'error') }
+  }
+  const delMemory = async (id) => { const { error: e } = await supabase.from('ai_memory').delete().eq('id', id); if (e) toast('Could not delete that note.', 'error'); else refresh() }
+  const delConv = async (id) => { const { error: e } = await supabase.from('ai_conversations').delete().eq('id', id); if (e) return toast('Could not delete that conversation.', 'error'); if (id === convId) newChat(); refresh() }
+
+  const banner = useMemo(() => {
+    if (!st) return null
+    if (!st.enabled) return { tone: 'gold', text: 'The AI Copilot is not switched on for this site yet. You can read about the assistants below; chat opens once it is enabled.' }
+    if (!st.allowed) return { tone: 'gold', text: 'The AI Copilot is included in the Pro and Premium plans.', link: true }
+    if (st.used >= st.limit) return { tone: 'gold', text: `You have used all ${st.limit} AI messages for this month. The count resets on the 1st.` }
+    return null
+  }, [st])
+
+  if (error) return <ErrorBox error={error} onRetry={refresh} />
+  return (
+    <div>
+      <PageHeader title="AI Copilot" subtitle="Ask Nuptera’s assistants about your wedding. They read your real checklist, budget, guests and vendors, and anything they want to change waits for your approval."
+        actions={st && <span className="rounded-full bg-sage px-3 py-1 text-xs font-semibold text-forest">{st.limit ? `${Math.max(0, st.limit - st.used)} of ${st.limit} messages left this month` : 'No messages on this plan'}</span>} />
+      {banner && <div className="mb-5 rounded-lg border border-gold/50 bg-gold/10 px-4 py-3 text-sm text-forest">{banner.text} {banner.link && <Link to="/app/subscription" className="font-semibold underline">See plans</Link>}</div>}
+
+      <Card title="From your assistants" className="mb-5">
+        {!data?.recs?.length ? <p className="text-sm text-forest/60">Your daily briefing and any reminders appear here each morning once the AI Copilot is switched on. Nuptera prepares them from your own records and never sends anything for you.</p> : (
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {data.recs.map((r) => (
+              <li key={r.id} className="min-w-0 rounded-lg border border-line bg-ivory p-4">
+                <div className="flex flex-wrap items-center gap-2"><Badge tone={SEVERITY_TONE[r.severity]}>{r.severity}</Badge><span className="text-[0.7rem] uppercase tracking-wider text-gold">{KIND_LABEL[r.kind] ?? r.kind}</span><span className="text-xs text-forest/50">{ago(r.created_at)}</span></div>
+                <p className="mt-1.5 text-sm font-semibold text-forest">{r.title}</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-forest/80">{r.body}</p>
+                {r.draft && <div className="mt-2.5 rounded-md border border-dashed border-line bg-warm p-3"><p className="whitespace-pre-wrap text-xs leading-relaxed text-forest/80">{r.draft}</p><Btn variant="ghost" className="mt-2 !px-2.5 !py-1 text-xs" onClick={() => copyDraft(r.draft)}>Copy message</Btn></div>}
+                <div className="mt-3 flex gap-2"><Btn variant="ghost" className="!px-2.5 !py-1 text-xs" disabled={!writable} onClick={() => setRec(r.id, 'done')}>Mark done</Btn><Btn variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => setRec(r.id, 'dismissed')}>Dismiss</Btn></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[17rem_minmax(0,1fr)_21rem]">
+        {/* Assistants and conversations */}
+        <div className="order-2 space-y-5 xl:order-1">
+          <Card title="Assistants">
+            <ul className="space-y-2">
+              {agents.map((a) => (
+                <li key={a.id}>
+                  <button type="button" onClick={() => { setAgentId(a.id); newChat() }} disabled={!a.enabled} aria-pressed={agentId === a.id}
+                    className={`w-full rounded-lg border px-3 py-2.5 text-left transition disabled:opacity-50 ${agentId === a.id ? 'border-forest bg-sage/50' : 'border-line bg-warm hover:border-forest'}`}>
+                    <span className="flex items-baseline justify-between gap-2"><b className="text-sm text-forest">{a.name}</b><span className="text-[0.7rem] uppercase tracking-wider text-gold">{a.title}</span></span>
+                    <span className="mt-1 block text-xs leading-snug text-forest/70">{a.description}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card title="Conversations" action={<Btn variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={newChat}>New</Btn>}>
+            {!data?.convs?.length ? <p className="text-sm text-forest/60">No conversations yet.</p> : (
+              <ul className="space-y-1">
+                {data.convs.map((c) => (
+                  <li key={c.id} className={`flex items-center gap-1 rounded-md ${c.id === convId ? 'bg-sage/50' : ''}`}>
+                    <button type="button" onClick={() => openConv(c)} className="min-w-0 flex-1 px-2 py-1.5 text-left text-sm text-forest"><span className="block truncate">{c.title}</span><span className="text-xs text-forest/55">{ago(c.updated_at)}</span></button>
+                    <button type="button" aria-label={`Delete conversation ${c.title}`} onClick={() => delConv(c.id)} className="px-2 text-forest/40 hover:text-clay">×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        {/* Chat */}
+        <Card className="order-1 flex min-h-[32rem] min-w-0 flex-col !p-0 xl:order-2">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+            <div className="min-w-0"><b className="font-display text-lg text-forest">{agent?.name ?? 'NIA'}</b> <span className="text-sm text-forest/60">· {agent?.title ?? 'Wedding Planner'}</span></div>
+            <label className="xl:hidden"><span className="sr-only">Choose an assistant</span>
+              <select value={agentId} onChange={(e) => { setAgentId(e.target.value); newChat() }} className="rounded-md border border-line bg-warm px-2 py-1 text-sm text-forest">{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+          </div>
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4" aria-live="polite">
+            {!messages.length && !loading && (
+              <div className="py-6 text-center">
+                <p className="text-sm text-forest/70">{agent?.description}</p>
+                {usable && <div className="mt-4 flex flex-wrap justify-center gap-2">{(PROMPTS[agentId] ?? []).map((p) => <button key={p} type="button" onClick={() => send(p)} className="rounded-full border border-line bg-warm px-3 py-1.5 text-xs text-forest hover:border-forest">{p}</button>)}</div>}
+              </div>
+            )}
+            {messages.map((m) => (
+              <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === 'user' ? 'bg-forest text-warm' : 'border border-line bg-ivory text-forest'}`}>{m.content}</div>
+              </div>
+            ))}
+            {busy && <div className="flex justify-start" role="status"><div className="rounded-2xl border border-line bg-ivory px-4 py-2.5 text-sm text-forest/60">{agent?.name ?? 'NIA'} is looking at your wedding…</div></div>}
+            {chatError && <p role="alert" className="rounded-lg border border-clay/40 bg-clay/10 px-3 py-2 text-sm text-clay">{chatError}</p>}
+            <div ref={endRef} />
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); send() }} className="flex items-end gap-2 border-t border-line p-3">
+            <label htmlFor="ai-msg" className="sr-only">Message</label>
+            <textarea id="ai-msg" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} disabled={!usable || busy}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+              placeholder={usable ? `Ask ${agent?.name ?? 'NIA'} anything about your wedding…` : 'Chat is not available right now.'}
+              className="min-h-[2.75rem] flex-1 resize-none rounded-lg border border-line bg-warm px-3 py-2 text-sm text-forest outline-none focus:border-forest disabled:bg-sage/30" />
+            <Btn type="submit" disabled={!usable || busy || !draft.trim()}>{busy ? 'Sending…' : 'Send'}</Btn>
+          </form>
+          <p className="px-5 pb-3 text-[0.7rem] text-forest/50">AI can make mistakes. Check important details. Budget and RSVP numbers come from your records.</p>
+        </Card>
+
+        {/* Approvals, memory, activity */}
+        <div className="order-3 space-y-5">
+          <Card title="Waiting for your approval">
+            {!pending.length ? <p className="text-sm text-forest/60">Nothing is waiting. When an assistant suggests adding a task or remembering a preference, it appears here first.</p> : (
+              <ul className="space-y-3">
+                {pending.map((a) => (
+                  <li key={a.id} className="rounded-lg border border-line bg-ivory p-3">
+                    <p className="text-sm font-semibold text-forest">{a.title}</p>
+                    <p className="mt-0.5 text-xs text-forest/65">{a.description}</p>
+                    <p className="mt-1 text-[0.7rem] text-forest/50">Suggested by {agents.find((x) => x.id === a.agent_id)?.name ?? 'an assistant'} · expires {dateFmt(a.expires_at)}</p>
+                    <div className="mt-2.5 flex gap-2"><Btn className="!py-1.5 text-xs" disabled={!writable} onClick={() => decide(a, 'approve')}>Approve</Btn><Btn variant="ghost" className="!py-1.5 text-xs" onClick={() => decide(a, 'reject')}>Reject</Btn></div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="Wedding memory">
+            <p className="mb-3 text-xs text-forest/60">Preferences and decisions the assistants can remember, such as your theme or colours. You control this list.</p>
+            {!data?.memory?.length ? <Empty>Nothing saved yet.</Empty> : (
+              <ul className="mb-3 space-y-2">{data.memory.map((m) => (
+                <li key={m.id} className="flex items-start gap-2 rounded-md bg-ivory px-3 py-2 text-sm text-forest"><span className="flex-1">{m.content}<span className="ml-1.5 text-[0.65rem] uppercase tracking-wide text-gold">{m.source === 'ai' ? 'approved suggestion' : 'you'}</span></span>
+                  <button type="button" aria-label="Delete this note" onClick={() => delMemory(m.id)} className="text-forest/40 hover:text-clay">×</button></li>))}</ul>
+            )}
+            <div className="flex gap-2"><label htmlFor="mem" className="sr-only">New note</label><input id="mem" value={memText} onChange={(e) => setMemText(e.target.value)} maxLength={1000} placeholder="e.g. We want sage green and gold" disabled={!writable}
+              className="min-w-0 flex-1 rounded-md border border-line bg-warm px-3 py-2 text-sm text-forest outline-none focus:border-forest" /><Btn variant="ghost" disabled={!memText.trim() || !writable} onClick={addMemory}>Add</Btn></div>
+          </Card>
+          <Card title="Recent activity">
+            {!history.length ? <p className="text-sm text-forest/60">Decisions you make will be listed here.</p> : (
+              <ul className="space-y-2">{history.slice(0, 8).map((a) => (
+                <li key={a.id} className="flex items-start justify-between gap-2 text-sm"><span className="min-w-0 text-forest"><span className="block truncate">{a.title}</span><span className="text-xs text-forest/50">{ago(a.created_at)}</span></span>
+                  <Badge tone={ACTION_BADGE[a.status === 'pending' ? 'expired' : a.status] ?? 'gray'}>{a.status === 'pending' ? 'expired' : a.status}</Badge></li>))}</ul>
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
