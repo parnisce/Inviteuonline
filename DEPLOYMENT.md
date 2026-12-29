@@ -84,4 +84,6 @@ npm run deploy                 # Cloudflare (wrangler)  — or push to Vercel
 
 To turn it off at any time, set `ai_enabled` back to `false`.
 
+**Admin AI Management (migration 011).** Run `supabase/migrations/011_ai_admin.sql` and redeploy `ai-chat` (it now checks the per-agent monthly cap). Then open Admin → AI Management. The AI switch is there too (it asks you to confirm). To see estimated costs, set the function secrets `AI_PRICE_IN_PER_MTOK` and `AI_PRICE_OUT_PER_MTOK` to your provider's prices per million tokens; without them cost shows $0 but tokens are still counted.
+
 **Daily briefings and weekly reports (migration 010).** No extra secrets and no new schedule: they run as the `ai_automations` step of the existing `cron` function (the same `CRON_SECRET` and the same 5-minute schedule). Run `supabase/migrations/010_ai_automations.sql`, redeploy `cron`, and they start once `ai_enabled` is true. They use no AI provider quota and send nothing outside Nuptera. To check them: Supabase → Table editor → `ai_jobs` (look for `status = 'failed'` and the `last_error` column).

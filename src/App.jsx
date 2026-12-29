@@ -17,6 +17,7 @@ import RequireRole from '@/components/RequireRole'
 
 const AdminLayout = lazy(() => import('@/admin/AdminLayout'))
 const Overview = lazy(() => import('@/admin/pages/Overview'))
+const AiAdmin = lazy(() => import('@/admin/pages/AiAdmin'))
 const Clients = lazy(() => import('@/admin/pages/Clients'))
 const ClientDetail = lazy(() => import('@/admin/pages/ClientDetail'))
 const Weddings = lazy(() => import('@/admin/pages/Weddings'))
@@ -85,6 +86,7 @@ export default function App() {
           <Route path="announcements" element={<AnnouncementsPage />} />
           <Route path="support" element={<SupportPage />} />
           <Route path="analytics" element={<Analytics />} />
+          <Route path="ai" element={<AiAdmin />} />
           <Route path="activity-logs" element={<ActivityLogs />} />
           <Route path="storage" element={<Storage />} />
           <Route path="settings" element={<SettingsPage />} />

@@ -19,6 +19,7 @@ const ERR = {
   ai_disabled: 'The AI Copilot is not switched on for this site yet.',
   plan_required: 'The AI Copilot is included in the Pro and Premium plans.',
   quota_exceeded: 'You have used all of this month’s AI messages.',
+  agent_quota_exceeded: 'This assistant’s monthly limit for your wedding has been reached. Try another assistant, or wait until next month.',
   rate_limited: 'You are sending messages too quickly. Please wait a minute.',
   ai_not_configured: 'The AI Copilot is switched on but not connected to an AI provider yet.',
   ai_unavailable: 'The AI service did not respond. Please try again in a moment.',

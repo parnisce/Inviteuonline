@@ -12,7 +12,7 @@ Principles: extend the existing Vite + React + Supabase app; no rewrite; each ph
 | F | Tool registry + approval engine | Registry and approval engine in this branch for **create task** and **save memory**; sending messages and changing budgets/vendors/timeline are not wired |
 | G | Persistent memory + pgvector | Wedding memory table, review/edit/delete in this branch; **semantic search not built** |
 | H | Background automations (daily briefing, budget alerts, RSVP/vendor follow-ups, weekly report) | Built (branch `nuptera-ai`, migration 010); not yet run against a live database |
-| I | Super Admin AI management (`/admin/ai`) | Not started (usage is logged so it can be built) |
+| I | Super Admin AI management (`/admin/ai`) | Built (branch `nuptera-ai`, migration 011); not yet run against a live database |
 | J | Testing, hardening, cost controls | Unit tests with each phase; live RLS/integration tests need a test Supabase project |
 
 ## Data-model changes needed by later phases (not yet made)
