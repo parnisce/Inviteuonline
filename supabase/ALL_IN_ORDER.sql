@@ -1,6 +1,6 @@
 -- ===== supabase/profiles.sql =====
 -- ============================================================
--- InviteU · profiles
+-- Nuptera · profiles
 -- Run once in Supabase Studio → SQL Editor → New query → Run.
 -- Re-running is safe: everything below is drop-then-create or
 -- conflict-guarded, so it never duplicates rows or policies.
@@ -88,7 +88,7 @@ order by created_at desc
 limit 10;
 
 -- ===== supabase/migrations/001_plans.sql =====
--- EverAfter · Phase 1 · subscription plans (public pricing source of truth)
+-- Nuptera · Phase 1 · subscription plans (public pricing source of truth)
 -- Run in Supabase Studio → SQL Editor. Safe to re-run.
 create table if not exists public.plans (
   id            text primary key,            -- 'basic' | 'pro' | 'premium'
@@ -126,7 +126,7 @@ insert into public.plans (id,name,tagline,monthly_price,annual_price,guest_limit
 on conflict (id) do nothing;
 
 -- ===== supabase/migrations/002_roles_and_profiles.sql =====
--- EverAfter · Phase 2 · roles + profile names. Safe to re-run.
+-- Nuptera · Phase 2 · roles + profile names. Safe to re-run.
 -- Roles are assigned ONLY here (trigger) or by a Super Admin / SQL editor.
 -- The client can read its own role but can never insert/update/delete roles.
 
@@ -170,7 +170,7 @@ select id, 'couple_owner' from auth.users on conflict do nothing;
 --   select id, 'super_admin' from auth.users where email = 'you@example.com';
 
 -- ===== supabase/migrations/003_admin.sql =====
--- EverAfter · Phase 3 · Super Admin backend. Safe to re-run.
+-- Nuptera · Phase 3 · Super Admin backend. Safe to re-run.
 -- Security model: every admin capability is gated by public.is_super_admin() INSIDE Postgres
 -- (RLS policies + security-definer functions). The browser never decides who is an admin.
 -- Every admin write is recorded in admin_logs by a trigger the client cannot bypass.
@@ -315,7 +315,7 @@ create table if not exists public.platform_settings (
   key text primary key, value jsonb not null, updated_at timestamptz not null default now()
 );
 insert into public.platform_settings (key, value) values
-  ('site_name', '"EverAfter"'), ('support_email', '"hello@everafter.app"'),
+  ('site_name', '"Nuptera"'), ('support_email', '""'),
   ('maintenance_mode', 'false'), ('signups_enabled', 'true')
 on conflict (key) do nothing;
 
@@ -477,7 +477,7 @@ revoke all on function public.admin_overview() from public;
 grant execute on function public.admin_overview() to authenticated;
 
 -- ===== supabase/migrations/004_couple_app.sql =====
--- EverAfter · Phase 4 · tenant-isolated couple app. Safe to re-run.
+-- Nuptera · Phase 4 · tenant-isolated couple app. Safe to re-run.
 -- Tenancy: every row carries wedding_id; RLS lets only members of that wedding in.
 -- Entitlements: plans.feature_keys + subscription state are checked INSIDE the database
 -- (has_feature / wedding_writable). The UI only mirrors them for convenience.
@@ -993,7 +993,7 @@ create policy "wp_member_all" on storage.objects for all to authenticated
   with check (bucket_id = 'wedding-private' and public.is_couple(public.try_uuid((storage.foldername(name))[1])) and public.wedding_writable(public.try_uuid((storage.foldername(name))[1])));
 
 -- ===== supabase/migrations/005_integrations.sql =====
--- EverAfter · Phase 5 · payments, email queue, abuse limits, storage tracking. Safe to re-run.
+-- Nuptera · Phase 5 · payments, email queue, abuse limits, storage tracking. Safe to re-run.
 -- Functions marked SERVICE-ONLY are executable solely by the service_role key (edge functions / cron),
 -- never by browsers. Webhooks are verified in the edge functions BEFORE they call these.
 
@@ -1395,7 +1395,7 @@ revoke all on function public.storage_within_limit(uuid) from public;
 grant execute on function public.storage_within_limit(uuid) to anon, authenticated;
 
 -- ===== supabase/migrations/006_fix_create_wedding.sql =====
--- EverAfter · fix: create_wedding failed with 'column reference "slug" is ambiguous'.
+-- Nuptera · fix: create_wedding failed with 'column reference "slug" is ambiguous'.
 -- Run once if you already ran 004 before this fix. Safe to re-run.
 create or replace function public.create_wedding(p_partner_one text, p_partner_two text, p_wedding_date date, p_venue text, p_style text,
   p_guests integer, p_budget numeric, p_plan_id text, p_billing text) returns uuid
@@ -1438,7 +1438,7 @@ revoke all on function public.create_wedding(text, text, date, text, text, integ
 grant execute on function public.create_wedding(text, text, date, text, text, integer, numeric, text, text) to authenticated;
 
 -- ===== supabase/migrations/007_background_music.sql =====
--- EverAfter · 007 · background music for invitations.
+-- Nuptera · 007 · background music for invitations.
 -- A separate PUBLIC bucket that accepts audio only. Only the wedding's couple (on a plan with the
 -- "invitation" feature, and within their storage limit) can upload or delete; guests cannot upload here.
 -- Safe to re-run.
@@ -1471,3 +1471,11 @@ begin
   where p_wedding is null or w.id = p_wedding;
 end; $$;
 
+
+-- ===== supabase/migrations/008_rename_nuptera.sql =====
+-- Nuptera · 008 · the product was renamed from EverAfter to Nuptera.
+-- Updates the stored site name and clears the placeholder support address, only if you have not changed them. Safe to re-run.
+update public.platform_settings set value = '"Nuptera"', updated_at = now()
+  where key = 'site_name' and value = '"EverAfter"'::jsonb;
+update public.platform_settings set value = '""'::jsonb, updated_at = now()
+  where key = 'support_email' and value = '"hello@everafter.app"'::jsonb;

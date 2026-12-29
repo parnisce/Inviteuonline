@@ -24,7 +24,7 @@ export default function Team() {
     <div className="space-y-6">
       <PageHeader title="Team Members" subtitle={`Invite your partner, coordinator or check-in staff.${ent?.collaborator_limit != null ? ` Your plan allows ${ent.collaborator_limit} team members besides you.` : ''}`} />
       {isOwner && writable && <Card title="Add a team member"><form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_16rem_auto] sm:items-end">
-        <FormField f={{ name: 'em', label: 'Their EverAfter account email', type: 'email', required: true, help: 'They need to register first.' }} value={f.email} onChange={(v) => setF({ ...f, email: v })} />
+        <FormField f={{ name: 'em', label: 'Their Nuptera account email', type: 'email', required: true, help: 'They need to register first.' }} value={f.email} onChange={(v) => setF({ ...f, email: v })} />
         <FormField f={{ name: 'rl', label: 'Role', type: 'select', options: ROLES }} value={f.role} onChange={(v) => setF({ ...f, role: v })} /><Btn type="submit">Add</Btn></form></Card>}
       {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : <DataTable data={data} pageSize={20} searchPlaceholder="Search members…" columns={[{ header: 'Name', accessorKey: 'full_name', cell: ({ getValue }) => <b>{getValue() || '—'}</b> }, { header: 'Email', accessorKey: 'email' }, { header: 'Role', accessorKey: 'role', cell: ({ getValue }) => <Badge tone={getValue() === 'owner' ? 'green' : 'gold'}>{getValue().replace('_', ' ')}</Badge> },
         { id: 'a', header: '', enableSorting: false, cell: ({ row }) => isOwner && row.original.role !== 'owner' && <Btn variant="ghost" className="!px-2.5 !py-1 text-xs !text-clay" onClick={() => setDel(row.original)}>Remove</Btn> }]} />}

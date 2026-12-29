@@ -1,4 +1,4 @@
--- EverAfter · fix: create_wedding failed with 'column reference "slug" is ambiguous'.
+-- Nuptera · fix: create_wedding failed with 'column reference "slug" is ambiguous'.
 -- Run once if you already ran 004 before this fix. Safe to re-run.
 create or replace function public.create_wedding(p_partner_one text, p_partner_two text, p_wedding_date date, p_venue text, p_style text,
   p_guests integer, p_budget numeric, p_plan_id text, p_billing text) returns uuid

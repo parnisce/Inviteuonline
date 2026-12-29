@@ -9,7 +9,7 @@ const parseToken = (raw) => { const m = String(raw).trim().match(/^EA1:([a-f0-9]
 
 /** Mobile-first QR check-in. Authorization + duplicate prevention happen in lookup_pass / check_in_guest (database). */
 export default function CheckIn() {
-  useSeo({ title: 'Check-in · EverAfter' })
+  useSeo({ title: 'Check-in · Nuptera' })
   const navigate = useNavigate()
   const [pass, setPass] = useState(null)
   const [token, setToken] = useState(null)
@@ -24,7 +24,7 @@ export default function CheckIn() {
 
   const lookup = useCallback(async (raw) => {
     const t = parseToken(raw)
-    if (!t) return setMsg({ bad: true, t: 'That isn’t an EverAfter guest pass.' })
+    if (!t) return setMsg({ bad: true, t: 'That isn’t a Nuptera guest pass.' })
     const { data, error } = await supabase.rpc('lookup_pass', { p_token: t })
     if (error) return setMsg({ bad: true, t: /forbidden|42501/.test(error.message) ? 'You’re not authorised to check in guests for this wedding, or check-in isn’t in the plan.' : error.message })
     if (data.result !== 'found') return setMsg({ bad: true, t: 'Pass not recognised.' })

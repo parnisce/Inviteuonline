@@ -44,14 +44,14 @@ Deno.serve(async (req) => {
       if (provider === 'xendit') {
         const r = await fetch('https://api.xendit.co/v2/invoices', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + btoa(env('XENDIT_SECRET_KEY') + ':') },
-          body: JSON.stringify({ external_id: ref, amount, currency: 'PHP', payer_email: user.email, description: `EverAfter ${plan.name} (${billing})`, invoice_duration: 86400,
+          body: JSON.stringify({ external_id: ref, amount, currency: 'PHP', payer_email: user.email, description: `Nuptera ${plan.name} (${billing})`, invoice_duration: 86400,
             success_redirect_url: `${app}/app/subscription?paid=1`, failure_redirect_url: `${app}/app/subscription?paid=0` }) })
         const j = await r.json(); if (!r.ok || !j.invoice_url) throw new Error('xendit: ' + (j.message ?? r.status))
         return json({ url: j.invoice_url }, 200, c)
       }
       const form = new URLSearchParams({ mode: 'subscription', customer_email: user.email ?? '', success_url: `${app}/app/subscription?paid=1`, cancel_url: `${app}/app/subscription?paid=0`,
         'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'php', 'line_items[0][price_data][unit_amount]': String(Math.round(amount * 100)),
-        'line_items[0][price_data][recurring][interval]': billing === 'annual' ? 'year' : 'month', 'line_items[0][price_data][product_data][name]': `EverAfter ${plan.name}` })
+        'line_items[0][price_data][recurring][interval]': billing === 'annual' ? 'year' : 'month', 'line_items[0][price_data][product_data][name]': `Nuptera ${plan.name}` })
       for (const [k, v] of Object.entries({ user_id: user.id, plan: plan.id, billing, promo: promo ?? '' })) { form.set(`subscription_data[metadata][${k}]`, v); form.set(`metadata[${k}]`, v) }
       const r = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { Authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form })
       const j = await r.json(); if (!r.ok || !j.url) throw new Error('stripe: ' + (j.error?.message ?? r.status))

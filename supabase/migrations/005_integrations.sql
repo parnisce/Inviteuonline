@@ -1,4 +1,4 @@
--- EverAfter · Phase 5 · payments, email queue, abuse limits, storage tracking. Safe to re-run.
+-- Nuptera · Phase 5 · payments, email queue, abuse limits, storage tracking. Safe to re-run.
 -- Functions marked SERVICE-ONLY are executable solely by the service_role key (edge functions / cron),
 -- never by browsers. Webhooks are verified in the edge functions BEFORE they call these.
 

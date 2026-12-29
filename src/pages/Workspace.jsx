@@ -6,7 +6,7 @@ import { useSeo } from '@/lib/useSeo'
 
 /** Temporary landing for each role until its dashboard ships (Phase 3 /admin, Phase 4 /app). */
 export default function Workspace({ title, phase }) {
-  useSeo({ title: `${title} · EverAfter` })
+  useSeo({ title: `${title} · Nuptera` })
   const { user, roles } = useRole()
   const navigate = useNavigate()
   return (

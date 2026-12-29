@@ -3,7 +3,7 @@
 // so what a crawler sees without running JavaScript is the same as what a visitor sees.
 import { TEMPLATE_LIST } from './templates.js'
 
-export const SITE_NAME = 'EverAfter'
+export const SITE_NAME = 'Nuptera'
 export const TAGLINE = 'Your Wedding. Beautifully Organized.'
 export const DEFAULT_URL = 'https://inviteuonline.pages.dev'
 
@@ -25,8 +25,8 @@ export const STEPS = [
 
 // Answer-first: the first sentence of each answer stands on its own, which is what answer engines quote.
 export const FAQS = [
-  ['What is EverAfter?', 'EverAfter is an all-in-one wedding planning platform: checklist, budget, guest list, digital invitation, online RSVP, QR check-in and more, in one workspace.'],
-  ['How do I create a digital wedding invitation with EverAfter?', 'Choose a template, add your names, date, venues, schedule and photos, then publish. You get a personal link and a QR code to share with guests.'],
+  ['What is Nuptera?', 'Nuptera is an all-in-one wedding planning platform: checklist, budget, guest list, digital invitation, online RSVP, QR check-in and more, in one workspace.'],
+  ['How do I create a digital wedding invitation with Nuptera?', 'Choose a template, add your names, date, venues, schedule and photos, then publish. You get a personal link and a QR code to share with guests.'],
   ['Can both partners manage the wedding?', 'Yes. Invite your partner (and, on supported plans, family or a coordinator) to your workspace with their own login.'],
   ['Can guests RSVP without creating an account?', 'Yes. Guests open your invitation link or scan your QR code and reply right away. No account or app needed.'],
   ['What can guests do on the invitation?', 'Guests can reply yes or no, add companions you allow, choose meals, note dietary needs, leave a guestbook message, see venue maps, the schedule and the dress code.'],
@@ -42,31 +42,31 @@ export const clip = (s, n = 155) => (s.length <= n ? s : `${s.slice(0, n - 1).re
 
 export const PAGES = {
   '/': {
-    title: 'EverAfter · Wedding Planner & Digital Invitations with RSVP',
-    description: 'Plan your wedding checklist, budget and guest list, then share a digital invitation with online RSVP and QR check-in. Start a free trial with EverAfter.',
+    title: 'Nuptera · Wedding Planner & Digital Invitations with RSVP',
+    description: 'Plan your wedding checklist, budget and guest list, then share a digital invitation with online RSVP and QR check-in. Start a free trial with Nuptera.',
   },
   '/pricing': {
-    title: 'Wedding Planner Pricing & Plans · EverAfter',
-    description: 'Compare EverAfter plans for wedding planning, digital invitations, online RSVP and QR check-in. Billed monthly or annually in Philippine pesos.',
+    title: 'Wedding Planner Pricing & Plans · Nuptera',
+    description: 'Compare Nuptera plans for wedding planning, digital invitations, online RSVP and QR check-in. Billed monthly or annually in Philippine pesos.',
     parent: 'Pricing',
   },
   '/templates': {
-    title: 'Digital Wedding Invitation Templates · EverAfter',
+    title: 'Digital Wedding Invitation Templates · Nuptera',
     description: `Browse ${TEMPLATE_LIST.length} digital wedding invitation templates: floral, minimalist, luxury, botanical and more. Customize one, add RSVP and a QR code, and share it online.`,
     parent: 'Templates',
   },
   '/about': {
-    title: 'About EverAfter · Wedding Planning & Digital Invitations',
-    description: 'What EverAfter is, who it is for and what it does: wedding checklist, budget, guest list, digital invitations, online RSVP and QR check-in.',
+    title: 'About Nuptera · Wedding Planning & Digital Invitations',
+    description: 'What Nuptera is, who it is for and what it does: wedding checklist, budget, guest list, digital invitations, online RSVP and QR check-in.',
     parent: 'About',
   },
-  '/terms': { title: 'Terms and Conditions · EverAfter', description: 'The terms for using EverAfter, the wedding planning and digital invitation platform.', parent: 'Terms and Conditions' },
-  '/privacy': { title: 'Privacy Policy · EverAfter', description: 'How EverAfter collects, uses and protects personal information, in line with the Philippine Data Privacy Act.', parent: 'Privacy Policy' },
+  '/terms': { title: 'Terms and Conditions · Nuptera', description: 'The terms for using Nuptera, the wedding planning and digital invitation platform.', parent: 'Terms and Conditions' },
+  '/privacy': { title: 'Privacy Policy · Nuptera', description: 'How Nuptera collects, uses and protects personal information, in line with the Philippine Data Privacy Act.', parent: 'Privacy Policy' },
 }
 
 export const templatePath = (t) => `/templates/preview/${t.id}`
 export const templatePage = (t) => ({
-  title: `${t.name} Wedding Invitation Template · EverAfter`,
+  title: `${t.name} Wedding Invitation Template · Nuptera`,
   description: clip(`${t.name}: a ${t.style.toLowerCase()} digital wedding invitation template in ${t.colour.toLowerCase()} tones. ${t.blurb} Customize it, add RSVP and a QR code, and share online.`),
   parent: t.name,
 })

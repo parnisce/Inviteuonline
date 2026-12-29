@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
       const { error: e1 } = await db.from('payments').insert({ user_id: r.user_id, amount: r.amount, currency: 'PHP', status: 'pending', provider: 'xendit', provider_ref: ref, plan_id: r.plan_id, billing_period: r.billing_period })
       if (e1) continue
       const res = await fetch('https://api.xendit.co/v2/invoices', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + btoa(xKey + ':') },
-        body: JSON.stringify({ external_id: ref, amount: r.amount, currency: 'PHP', payer_email: r.email, description: `EverAfter renewal (${r.billing_period})`, invoice_duration: 5 * 86400, success_redirect_url: `${appUrl()}/app/subscription?paid=1` }) })
+        body: JSON.stringify({ external_id: ref, amount: r.amount, currency: 'PHP', payer_email: r.email, description: `Nuptera renewal (${r.billing_period})`, invoice_duration: 5 * 86400, success_redirect_url: `${appUrl()}/app/subscription?paid=1` }) })
       if (res.ok) created++; else await db.from('payments').update({ status: 'failed' }).eq('provider_ref', ref)
     }
     return { created }

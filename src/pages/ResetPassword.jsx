@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase'
 import { useSeo } from '@/lib/useSeo'
 
 export default function ResetPassword() {
-  useSeo({ title: 'Choose a new password · EverAfter' })
+  useSeo({ title: 'Choose a new password · Nuptera' })
   const root = useRef(null)
   const [values, setValues] = useState({ password: '', confirm: '' })
   const [errors, setErrors] = useState({})
@@ -194,7 +194,7 @@ export default function ResetPassword() {
               to="/"
               className="mt-4 inline-block rounded-md bg-forest px-5 py-2.5 text-sm font-semibold text-cream transition hover:bg-deep"
             >
-              Back to EverAfter
+              Back to Nuptera
             </Link>
           </div>
         )}

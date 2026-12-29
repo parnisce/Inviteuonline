@@ -63,7 +63,7 @@ export default function Pricing() {
     const tag = document.createElement('script')
     tag.type = 'application/ld+json'; tag.id = 'ld-plans'
     tag.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': plans.map((p) => ({
-      '@type': 'SoftwareApplication', name: `EverAfter ${p.name}`, description: p.tagline || undefined, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web',
+      '@type': 'SoftwareApplication', name: `Nuptera ${p.name}`, description: p.tagline || undefined, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web',
       offers: [['monthly', p.monthly_price, 'P1M'], ['annual', p.annual_price, 'P1Y']].filter(([, price]) => Number(price) > 0).map(([k, price, period]) => ({
         '@type': 'Offer', name: `${p.name} (${k})`, price: Number(price), priceCurrency: 'PHP', url: `${SITE.url}/pricing`, availability: 'https://schema.org/InStock',
         priceSpecification: { '@type': 'UnitPriceSpecification', price: Number(price), priceCurrency: 'PHP', billingDuration: period, unitCode: period === 'P1M' ? 'MON' : 'ANN' },

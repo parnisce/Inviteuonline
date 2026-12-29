@@ -45,10 +45,10 @@ test('stripe signature: valid, tampered body, wrong secret, stale, malformed', a
 })
 
 test('emails: every template renders; unknown template returns null', () => {
-  const app = 'https://everafter.example'
+  const app = 'https://nuptera.example'
   for (const t of ['welcome', 'payment_receipt', 'subscription_renewal', 'payment_failed', 'trial_ending', 'trial_expired', 'subscription_expired', 'invitation_sent', 'rsvp_confirmation', 'guest_qr_pass', 'rsvp_reminder']) {
     const m = renderEmail(t, { name: 'Ann', guest: 'Bob', couple: 'Ann & Ben', slug: 'ann-and-ben', token: 'tok', pass_token: 'ptok', plan: 'Pro', amount: 699, invoice: 'EA-2026-000001', status: 'attending', count: 2, grace_until: '2027-01-01', ends: '2027-01-01', period_end: '2027-02-01', date: '2027-05-02', venue: 'Garden' }, app)
-    assert.ok(m && m.subject && m.html.includes('EverAfter'), t)
+    assert.ok(m && m.subject && m.html.includes('Nuptera'), t)
   }
   assert.equal(renderEmail('nope', {}, app), null)
 })

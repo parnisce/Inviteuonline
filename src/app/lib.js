@@ -18,7 +18,7 @@ export function friendlyDbError(e) {
   if (/not_published/.test(m)) return 'Publish your invitation first, then send it to guests.'
   if (/row-level security|42501/.test(m)) return 'Your subscription or role does not allow this change.'
   if (/duplicate key|unique/.test(m)) return 'That value is already taken.'
-  if (/user_not_found/.test(m)) return 'No EverAfter account uses that email yet. Ask them to register first.'
+  if (/user_not_found/.test(m)) return 'No Nuptera account uses that email yet. Ask them to register first.'
   if (/invalid_slug/.test(m)) return 'Use 3–60 lowercase letters, numbers and single hyphens.'
   return m
 }

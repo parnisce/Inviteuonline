@@ -7,7 +7,7 @@ const env = import.meta.env
 export const SITE = {
   // The address search engines should treat as the real one. Set VITE_SITE_URL when you add a custom domain.
   url: (env.VITE_SITE_URL || DEFAULT_URL).replace(/\/$/, ''),
-  company: env.VITE_COMPANY_NAME || 'EverAfter',
+  company: env.VITE_COMPANY_NAME || 'Nuptera',
   contactEmail: (env.VITE_CONTACT_EMAIL || '').trim(),
   social: [['instagram', 'Instagram', env.VITE_SOCIAL_INSTAGRAM], ['facebook', 'Facebook', env.VITE_SOCIAL_FACEBOOK], ['pinterest', 'Pinterest', env.VITE_SOCIAL_PINTEREST]].filter(([, , href]) => /^https:\/\//.test(href || '')),
   // Testimonials are hidden until there are real, consented reviews to show.

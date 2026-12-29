@@ -9,7 +9,7 @@ import { useSeo } from '@/lib/useSeo'
 
 /** Coordinator workspace: the weddings they've been invited to (read access enforced by RLS). */
 export default function Coordinator() {
-  useSeo({ title: 'Coordinator · EverAfter' })
+  useSeo({ title: 'Coordinator · Nuptera' })
   const navigate = useNavigate()
   const { data, error, loading, reload } = useAsync(async () => {
     const m = unwrap(await supabase.from('wedding_members').select('wedding:weddings(id,couple_name,wedding_date,venue)').eq('role', 'coordinator'))

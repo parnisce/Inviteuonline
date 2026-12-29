@@ -13,7 +13,7 @@ export default function GuestPass() {
   if (s.loading) return <Spin />
   const p = s.pass
   return (
-    <Page title="Your guest pass · EverAfter">
+    <Page title="Your guest pass · Nuptera">
       <div className="mx-auto max-w-sm px-5 py-12 text-center">
         {!p ? <><h1 className="font-display text-3xl font-semibold text-forest">Pass not found</h1><p className="mt-2 text-forest/70">This pass link isn&rsquo;t valid, or QR passes aren&rsquo;t enabled for this wedding.</p></> : (
           <div className="rounded-2xl border border-gold/50 bg-warm p-7 shadow-xl">

@@ -9,7 +9,7 @@ import { EMAIL_RE, OAUTH, friendlyAuthError, homeFor, setRemember } from '@/lib/
 import { useSeo } from '@/lib/useSeo'
 
 export default function Login() {
-  useSeo({ title: 'Log in · EverAfter' })
+  useSeo({ title: 'Log in · Nuptera' })
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [values, setValues] = useState({ email: '', password: '', remember: true })
@@ -62,7 +62,7 @@ export default function Login() {
   return (
     <AuthLayout switchLink={<>Don&rsquo;t have an account?{' '}<Link to="/register" className="font-semibold text-forest underline underline-offset-4">Create an account</Link></>}>
       <h1 className="text-center font-display text-4xl font-semibold text-forest">Welcome Back</h1>
-      <p className="mt-2 text-center text-sm text-forest/75">Sign in to your EverAfter account</p>
+      <p className="mt-2 text-center text-sm text-forest/75">Sign in to your Nuptera account</p>
       <form noValidate className="mt-8 space-y-4" onSubmit={onSubmit}>
         <Field id="email" label="Email address" type="email" icon="mail" placeholder="you@example.com" autoComplete="email" value={values.email} onChange={set('email')} error={errors.email} />
         <Field id="password" label="Password" icon="lock" revealable placeholder="Your password" autoComplete="current-password" value={values.password} onChange={set('password')} error={errors.password} />

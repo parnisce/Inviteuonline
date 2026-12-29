@@ -1,4 +1,4 @@
--- EverAfter · Phase 1 · subscription plans (public pricing source of truth)
+-- Nuptera · Phase 1 · subscription plans (public pricing source of truth)
 -- Run in Supabase Studio → SQL Editor. Safe to re-run.
 create table if not exists public.plans (
   id            text primary key,            -- 'basic' | 'pro' | 'premium'

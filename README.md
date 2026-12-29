@@ -1,4 +1,4 @@
-# InviteU
+# Nuptera
 
 A wedding-invitation landing page: digital invites, personal RSVP links, seating plans,
 door check-in and guest photo albums — one link for your guests.

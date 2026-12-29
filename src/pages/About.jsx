@@ -12,7 +12,7 @@ export default function About() {
     <PublicLayout>
       <article className="mx-auto max-w-3xl px-5 py-16 md:py-20">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold">About</p>
-        <h1 className="mt-3 font-display text-4xl font-medium text-forest md:text-5xl">About EverAfter</h1>
+        <h1 className="mt-3 font-display text-4xl font-medium text-forest md:text-5xl">About Nuptera</h1>
         <p className="mt-6 text-lg leading-relaxed text-forest/85">{aboutLead(SITE)}</p>
         {sections.map((s, i) => (
           <section key={s.h} className="mt-10">

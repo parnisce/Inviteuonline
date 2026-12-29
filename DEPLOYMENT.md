@@ -1,4 +1,4 @@
-# EverAfter — deployment & go-live guide
+# Nuptera — deployment & go-live guide
 
 Everything below can be done on a **staging** Supabase project first. Do that. Do not point test keys and live keys at the same project.
 
@@ -41,7 +41,7 @@ supabase functions deploy create-checkout cancel-subscription xendit-webhook str
 ### Scheduler (every 5 minutes)
 Runs lifecycle (trial/renewal/grace), RSVP reminders, Xendit renewal invoices, storage totals and email delivery. In the SQL editor (enable the `pg_cron` and `pg_net` extensions first):
 ```sql
-select cron.schedule('everafter-cron', '*/5 * * * *', $$
+select cron.schedule('nuptera-cron', '*/5 * * * *', $$
   select net.http_post(
     url := 'https://<ref>.supabase.co/functions/v1/cron',
     headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET>', 'Content-Type', 'application/json'),

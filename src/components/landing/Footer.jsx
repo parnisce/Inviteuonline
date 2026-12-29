@@ -11,7 +11,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Brand light />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed">About EverAfter: an all-in-one platform that helps couples plan, invite and celebrate — beautifully organized.</p>
+          <p className="mt-4 max-w-xs text-sm leading-relaxed">About Nuptera: an all-in-one platform that helps couples plan, invite and celebrate — beautifully organized.</p>
           {SOCIAL.length > 0 && <div className="mt-5 flex gap-3">
             {SOCIAL.map(([icon, label, href]) => (
               <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="flex h-9 w-9 items-center justify-center rounded-full border border-warm/20 transition hover:border-gold hover:text-gold"><Icon name={icon} className="h-4 w-4" /></a>
@@ -30,7 +30,7 @@ export default function Footer() {
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-widest text-gold">Company</h3>
           <ul className="mt-4 space-y-2 text-sm">
-            <li><Link to="/about" className="hover:text-gold">About EverAfter</Link></li>
+            <li><Link to="/about" className="hover:text-gold">About Nuptera</Link></li>
             {SITE.contactEmail && <li><a href={`mailto:${SITE.contactEmail}`} className="hover:text-gold">Contact</a></li>}
           </ul>
         </div>
@@ -42,7 +42,7 @@ export default function Footer() {
           </ul>
         </div>
       </div>
-      <p className="border-t border-warm/10 py-5 text-center text-xs text-warm/50">&copy; {new Date().getFullYear()} EverAfter. All rights reserved.</p>
+      <p className="border-t border-warm/10 py-5 text-center text-xs text-warm/50">&copy; {new Date().getFullYear()} Nuptera. All rights reserved.</p>
     </footer>
   )
 }

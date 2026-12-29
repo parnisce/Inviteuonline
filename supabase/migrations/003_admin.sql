@@ -1,4 +1,4 @@
--- EverAfter · Phase 3 · Super Admin backend. Safe to re-run.
+-- Nuptera · Phase 3 · Super Admin backend. Safe to re-run.
 -- Security model: every admin capability is gated by public.is_super_admin() INSIDE Postgres
 -- (RLS policies + security-definer functions). The browser never decides who is an admin.
 -- Every admin write is recorded in admin_logs by a trigger the client cannot bypass.
@@ -143,7 +143,7 @@ create table if not exists public.platform_settings (
   key text primary key, value jsonb not null, updated_at timestamptz not null default now()
 );
 insert into public.platform_settings (key, value) values
-  ('site_name', '"EverAfter"'), ('support_email', '"hello@everafter.app"'),
+  ('site_name', '"Nuptera"'), ('support_email', '""'),
   ('maintenance_mode', 'false'), ('signups_enabled', 'true')
 on conflict (key) do nothing;
 

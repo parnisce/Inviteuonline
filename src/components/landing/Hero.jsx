@@ -18,7 +18,7 @@ export default function Hero() {
             <span className="block">Organized.</span>
           </h1>
           <p className="mt-6 max-w-md text-base leading-relaxed text-forest/80">
-            From wedding checklists and budgets to digital invitations, online RSVPs, and QR check-in, EverAfter makes wedding planning simple and joyful.
+            From wedding checklists and budgets to digital invitations, online RSVPs, and QR check-in, Nuptera makes wedding planning simple and joyful.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/register" className="inline-flex items-center gap-2 rounded-md bg-forest px-6 py-3 text-sm font-semibold text-warm transition hover:bg-deep">
