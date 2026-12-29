@@ -31,5 +31,12 @@ Status and role checks, length limits, `unique (wedding_id, idempotency_key)` an
 
 Functions (service role only): `ai_enqueue_automations`, `ai_claim_jobs`, `ai_finish_job`, `ai_prune_automations` (removes finished jobs after 60 days and closed recommendations after 120). `ai_set_recommendation_status` is the only one callable by signed-in users.
 
+## Semantic memory (migration `012_ai_semantic_memory.sql`)
+- Extension `vector` (schema `extensions`).
+- `ai_memory_embeddings(memory_id pk -> ai_memory on delete cascade, wedding_id, embedding vector(384), model, content_hash, updated_at)`. A search index only: `ai_memory` stays the source of truth, and the whole table can be dropped and rebuilt. RLS on, no policies, privileges revoked from `anon` and `authenticated`.
+- `ai_memories_to_embed(wedding, limit)`: notes with no embedding or whose text changed (`md5(content) <> content_hash`). Service role only.
+- `ai_store_embedding(memory, embedding, model, hash)`: takes the wedding id from the note row itself, returns false if the note was deleted or edited in the meantime. Service role only.
+- `ai_match_memories(wedding, query, k)`: closest notes (cosine distance) of one wedding, `k` clamped to 1..20. Service role only.
+
 ## Not created yet (from the master prompt)
 `ai_agent_tools` (allow-lists live in code), `ai_approvals` (decision fields are on the request row), `ai_memory_embeddings` (needs pgvector), `ai_feedback`.

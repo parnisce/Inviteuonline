@@ -4,7 +4,7 @@
 export type AgentId = 'nia' | 'budget' | 'vera' | 'gia' | 'lumi' | 'eli'
 export const AGENT_IDS: AgentId[] = ['nia', 'budget', 'vera', 'gia', 'lumi', 'eli']
 
-const COMMON_TOOLS = ['get_wedding_summary', 'get_memories', 'propose_save_memory']
+const COMMON_TOOLS = ['get_wedding_summary', 'get_memories', 'search_memories', 'propose_save_memory']
 
 export const AGENT_TOOLS: Record<AgentId, string[]> = {
   nia: [...COMMON_TOOLS, 'get_tasks', 'get_overdue_tasks', 'get_wedding_budget', 'analyze_budget', 'get_guest_summary', 'get_vendors', 'get_wedding_timeline', 'propose_create_task'],

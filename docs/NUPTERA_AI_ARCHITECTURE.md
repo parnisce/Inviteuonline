@@ -29,4 +29,4 @@ Model provider (Anthropic Messages API), server-side key only
 - **Provider independence.** `provider.ts` defines a `Provider` function type. Anthropic is one implementation (retries on 429 and 5xx, 45-second timeout, key only in a header).
 
 ## Not built yet
-Streaming, NIA delegating to specialists automatically (the user picks the agent), pgvector and semantic memory, image generation, background jobs, admin AI pages, tools that change budget, vendor or timeline records, sending reminders or messages. See the roadmap.
+Streaming, NIA delegating to specialists automatically (the user picks the agent), image generation, tools that change budget, vendor or timeline records, sending reminders or messages, and searching past conversations or uploaded documents (only saved memory notes are searched by meaning). Background jobs, the admin AI pages and semantic memory are built; see the roadmap.

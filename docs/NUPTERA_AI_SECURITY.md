@@ -13,6 +13,12 @@
 | Wrong numbers | totals computed in code; the model is told to use tool figures only | Unit tests on the arithmetic. Model compliance is not guaranteed |
 | Admin snooping | admins see usage, error codes, approval statuses and job states only, through `admin_ai_*` functions that check `is_super_admin()`; **no admin policy exists on conversations, messages or memory**; opening the security report and retrying a job are written to `admin_logs`; agent edits are audited by trigger | Static tests on the migration; live check pending |
 
+## Semantic memory
+- The search index is unreadable from the browser; only Edge Functions (service role) can query it, and the wedding id is fixed on the server after the membership check.
+- `ai_store_embedding` derives the wedding from the note, so a caller cannot file a vector under another wedding, and a stale hash is rejected.
+- Note text is fenced as untrusted data wherever the assistant sees it, including in the `search_memories` results.
+- Embedding runs inside Supabase's own runtime; no note text goes to an extra provider for indexing.
+
 ## Residual risks
 - The model can still write inaccurate prose around correct numbers.
 - Vendor and guest text is treated as untrusted but is still shown to the model.

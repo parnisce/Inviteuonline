@@ -34,7 +34,7 @@ Legend: ✅ built · 🟡 partial · ❌ missing. "Built" means the code exists 
 | NIA + 5 agents | ❌ |
 | AI Command Center `/app/ai` | ❌ |
 | Approval system | ❌ |
-| Persistent memory, pgvector | ❌ |
+| Persistent memory, pgvector | ✅ built, untested on a live database (migration 012) |
 | Tool registry | ❌ |
 | Background automations (briefing, alerts, follow-ups, weekly report) | ❌ |
 | Admin AI management | ❌ |
