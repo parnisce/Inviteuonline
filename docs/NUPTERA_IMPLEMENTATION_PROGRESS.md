@@ -135,3 +135,11 @@ Guest photo slots are now issued only by the new `guest-photo-slot` Edge Functio
 **New:** `supabase/migrations/015_guest_upload_captcha.sql`, `supabase/functions/guest-photo-slot/`, `supabase/functions/_shared/turnstile.ts`, `tests/turnstile.test.mjs`.
 **Modified:** `GuestbookPanel.jsx` (widget and function call), `supabase/config.toml`, `supabase/ALL_IN_ORDER.sql`, `tests/db/security.sql` (299 database checks pass), docs.
 Not verified: the Edge Function running on Deno, a real Cloudflare verification, and the visitor-address headers on Supabase.
+
+## Admin: All Users, Inquiries and admin sign-in (2026-12-29)
+
+**New:** `supabase/migrations/016_admin_users_inquiries.sql` (`admin_users()` report of every account with its roles; `contact_inquiries` table with super-admin-only RLS and audit logging;
+service-role-only `submit_inquiry` with validation, a per-address limit of 5 an hour and de-duplication), `supabase/functions/contact-inquiry/` (honeypot, Turnstile, then the database),
+`src/pages/Contact.jsx` (public `/contact`), `src/pages/AdminLogin.jsx` (`/admin/login`), `src/admin/pages/Users.jsx`, an Inquiries page in `Resources.jsx`, `tests/admin-inquiries.test.mjs`.
+**Modified:** admin sidebar and routes, the route guard (signed-out visitors to `/admin` go to `/admin/login`), admin sign-out, the footer Contact link (now `/contact`), `tests/db/security.sql` (324 database checks pass).
+Not verified: the Edge Function on Deno, a real Cloudflare check, and a real sign-in on `/admin/login` (the browser checks used stand-in data). No email notification for new inquiries yet.

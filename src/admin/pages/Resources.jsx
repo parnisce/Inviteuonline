@@ -4,7 +4,7 @@ import ResourcePage from '../ResourcePage'
 import { TemplatePreview } from '@/components/landing/TemplateCard'
 import { TEMPLATES } from '@/data/templates'
 import { Badge, Btn, Modal } from '../ui'
-import { dateFmt, dateTimeFmt, peso } from '../fmt'
+import { ago, dateFmt, dateTimeFmt, peso } from '../fmt'
 import { unwrap } from '../useAsync'
 
 const yes = ({ getValue }) => (getValue() ? <Badge tone="green">Yes</Badge> : <Badge tone="gray">No</Badge>)
@@ -60,6 +60,18 @@ export const SupportPage = () => (
     columns={[{ header: 'Subject', accessorKey: 'subject', cell: ({ getValue }) => <b>{getValue()}</b> }, { header: 'Priority', accessorKey: 'priority', cell: ({ getValue }) => <Badge>{getValue()}</Badge> }, { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <Badge>{getValue()}</Badge> }, { header: 'Opened', accessorKey: 'created_at', cell: ({ getValue }) => dateTimeFmt(getValue()) }]}
     fields={[{ name: 'subject', label: 'Subject', readonly: true }, { name: 'body', label: 'Customer message', readonly: true }, { name: 'status', label: 'Status', type: 'select', options: ['open', 'pending', 'resolved', 'closed'] }, { name: 'priority', label: 'Priority', type: 'select', options: ['low', 'medium', 'high'] }, { name: 'admin_notes', label: 'Internal notes', type: 'textarea' }]}
     empty="No support tickets. Couples can open them from their dashboard (Phase 4)." />
+)
+
+export const InquiriesPage = () => (
+  <ResourcePage table="contact_inquiries" title="Inquiries" subtitle="Messages sent from the public Contact page. Reply by email, then mark them replied." canCreate={false} canDelete
+    columns={[{ header: 'From', accessorKey: 'name', cell: ({ row }) => <div><b>{row.original.name}</b><div className="text-xs text-forest/60">{row.original.email}</div></div> },
+      { header: 'Topic', accessorKey: 'topic', cell: ({ getValue }) => <span className="capitalize">{getValue()}</span> },
+      { header: 'Message', accessorKey: 'message', cell: ({ getValue }) => <span className="line-clamp-2 max-w-md text-forest/80">{getValue()}</span> },
+      { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <Badge>{getValue()}</Badge> },
+      { header: 'Received', accessorKey: 'created_at', cell: ({ getValue }) => ago(getValue()) }]}
+    fields={[{ name: 'name', label: 'Name', readonly: true }, { name: 'email', label: 'Email (reply to this address)', readonly: true }, { name: 'topic', label: 'Topic', readonly: true }, { name: 'message', label: 'Message', readonly: true },
+      { name: 'status', label: 'Status', type: 'select', options: ['new', 'read', 'replied', 'archived'] }, { name: 'admin_notes', label: 'Private notes (not shown to the sender)', type: 'textarea', rows: 4 }]}
+    empty="No inquiries yet. Messages from the Contact page appear here." />
 )
 
 export const SettingsPage = () => (
