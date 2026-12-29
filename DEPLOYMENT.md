@@ -84,6 +84,8 @@ npm run deploy                 # Cloudflare (wrangler)  — or push to Vercel
 
 To turn it off at any time, set `ai_enabled` back to `false`.
 
+**CAPTCHA on guest photo uploads (migration 015).** Guests now get an upload slot only through the new `guest-photo-slot` Edge Function, which checks the Cloudflare Turnstile token. Steps, done together because the old and new pieces depend on each other: (1) `supabase functions deploy guest-photo-slot --no-verify-jwt`; (2) run `supabase/migrations/015_guest_upload_captcha.sql`; (3) deploy the site. Photo uploads may fail for a minute or two between the steps. Then set the Edge Function secret `TURNSTILE_SECRET_KEY` (the same Secret key you gave the Supabase CAPTCHA settings; keep it out of the repository and the browser). The widget uses the existing `VITE_TURNSTILE_SITE_KEY`. **If the secret is set but the site key is not, guests cannot upload** (the function answers `captcha_required`); if the secret is not set, the check is skipped and only the rate limits apply.
+
 **Guest photo uploads (migration 014).** Run `supabase/migrations/014_guest_upload_slots.sql` (safe to re-run) and deploy the site. Guests now ask for a one-time upload slot first; the old open upload rule is removed. Run the migration and deploy the site together: an old cached page would still try the old direct upload and be refused until it reloads.
 
 **Admin chart fix (migration 013).** Run `supabase/migrations/013_ai_admin_series.sql` (it replaces one admin report function, safe to re-run). Nothing to redeploy.

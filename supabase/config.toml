@@ -10,3 +10,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.cron]
 verify_jwt = false
+[functions.guest-photo-slot]
+verify_jwt = false
