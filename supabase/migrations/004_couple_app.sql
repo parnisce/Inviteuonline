@@ -1,4 +1,4 @@
--- EverAfter · Phase 4 · tenant-isolated couple app. Safe to re-run.
+-- Nuptera · Phase 4 · tenant-isolated couple app. Safe to re-run.
 -- Tenancy: every row carries wedding_id; RLS lets only members of that wedding in.
 -- Entitlements: plans.feature_keys + subscription state are checked INSIDE the database
 -- (has_feature / wedding_writable). The UI only mirrors them for convenience.

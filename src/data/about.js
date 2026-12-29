@@ -1,13 +1,13 @@
-// The "About EverAfter" facts, as plain data. The About page, the static HTML for crawlers and the AI files
+// The "About Nuptera" facts, as plain data. The About page, the static HTML for crawlers and the AI files
 // (llms.txt, llms-full.txt) all read this, so people, search engines and AI tools get the same answers.
 // Only state things that are true of the product; no invented history, awards or numbers.
 
 export const aboutLead = (site) =>
-  `EverAfter is an all-in-one wedding planning platform${site.company && site.company !== 'EverAfter' ? ` operated by ${site.company}` : ''}. It helps couples organize their wedding, manage guests, create a digital invitation, collect RSVPs online and coordinate the wedding day with QR check-in.`
+  `Nuptera is an all-in-one wedding planning platform${site.company && site.company !== 'Nuptera' ? ` operated by ${site.company}` : ''}. It helps couples organize their wedding, manage guests, create a digital invitation, collect RSVPs online and coordinate the wedding day with QR check-in.`
 
 export const aboutSections = (site) => [
-  { h: 'Who EverAfter is for', p: ['Engaged couples who want one calm place for their planning instead of separate spreadsheets, chats and notes. A couple can invite a partner, and on supported plans family, a wedding coordinator or check-in staff, each with their own login.', 'Guests use the invitation link or QR code to view the invitation and reply. They do not need an account or an app.'] },
-  { h: 'What you can do with EverAfter', ul: [
+  { h: 'Who Nuptera is for', p: ['Engaged couples who want one calm place for their planning instead of separate spreadsheets, chats and notes. A couple can invite a partner, and on supported plans family, a wedding coordinator or check-in staff, each with their own login.', 'Guests use the invitation link or QR code to view the invitation and reply. They do not need an account or an app.'] },
+  { h: 'What you can do with Nuptera', ul: [
     'Wedding checklist with categories, deadlines, priorities, assignments, progress tracking and a calendar view.',
     'Budget with estimated and actual costs, vendor payments, payment deadlines, receipts and charts.',
     'Guest list with family groups, the bride\u2019s and groom\u2019s sides, plus-ones, meal preferences, dietary needs, and CSV import and export.',

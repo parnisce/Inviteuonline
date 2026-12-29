@@ -3,7 +3,7 @@ import PublicLayout from '@/components/landing/PublicLayout'
 import { useSeo } from '@/lib/useSeo'
 
 export default function NotFound() {
-  useSeo({ title: 'Page not found · EverAfter' })
+  useSeo({ title: 'Page not found · Nuptera' })
   return (
     <PublicLayout>
       <section className="mx-auto max-w-2xl px-5 py-28 text-center">

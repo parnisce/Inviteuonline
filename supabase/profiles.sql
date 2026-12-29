@@ -1,5 +1,5 @@
 -- ============================================================
--- InviteU · profiles
+-- Nuptera · profiles
 -- Run once in Supabase Studio → SQL Editor → New query → Run.
 -- Re-running is safe: everything below is drop-then-create or
 -- conflict-guarded, so it never duplicates rows or policies.

@@ -43,7 +43,7 @@ const plans = await fetchPlans()
 const shell = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
 if (!shell.includes('<!--seo-head-->') || !shell.includes('<div id="root"></div>')) throw new Error('prerender: index.html is missing the <!--seo-head--> marker or the empty root element')
 
-const HERO = 'From wedding checklists and budgets to digital invitations, online RSVPs, and QR check-in, EverAfter makes wedding planning simple and joyful.'
+const HERO = 'From wedding checklists and budgets to digital invitations, online RSVPs, and QR check-in, Nuptera makes wedding planning simple and joyful.'
 
 const faqHtml = () => `<h2>Questions, answered.</h2>${FAQS.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}`
 const templatesList = () => `<ul>${TEMPLATE_LIST.map((t) => `<li><a href="${templatePath(t)}">${esc(t.name)}</a>: ${esc(t.style)}, ${esc(t.colour.toLowerCase())}. ${esc(t.blurb)}</li>`).join('')}</ul>`
@@ -56,7 +56,7 @@ const bodies = {
 <h2>Invitation templates</h2><p>Pick from ${TEMPLATE_LIST.length} designs, or design your own. <a href="/templates">See every template</a>.</p>
 <h2>Plans</h2><p>Choose Basic, Pro or Premium, billed monthly or annually. Current prices are on the <a href="/pricing">pricing page</a>.</p>
 ${faqHtml()}`,
-  '/about': () => `<h1>About EverAfter</h1><p>${esc(aboutLead(site))}</p>${aboutSections(site).map((x) => `<h2>${esc(x.h)}</h2>${(x.ul ? `<ul>${x.ul.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '')}${(x.p || []).map((t) => `<p>${esc(t)}</p>`).join('')}`).join('')}<h2>How it works</h2><ol>${STEPS.map(([t, b]) => `<li><strong>${esc(t)}</strong>: ${esc(b)}</li>`).join('')}</ol>`,
+  '/about': () => `<h1>About Nuptera</h1><p>${esc(aboutLead(site))}</p>${aboutSections(site).map((x) => `<h2>${esc(x.h)}</h2>${(x.ul ? `<ul>${x.ul.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '')}${(x.p || []).map((t) => `<p>${esc(t)}</p>`).join('')}`).join('')}<h2>How it works</h2><ol>${STEPS.map(([t, b]) => `<li><strong>${esc(t)}</strong>: ${esc(b)}</li>`).join('')}</ol>`,
   '/pricing': () => `<h1>Simple plans for every wedding.</h1><p>Choose Basic, Pro or Premium, billed monthly or annually in Philippine pesos. Prices and what each plan includes are shown on this page.</p>${faqHtml()}`,
   '/templates': () => `<h1>Invitation Template Gallery</h1><p>${esc(PAGES['/templates'].description)} Every template has a live demo.</p>${templatesList()}`,
 }
@@ -97,7 +97,7 @@ function head(p, page) {
     <meta name="twitter:title" content="${esc(page.title)}" />
     <meta name="twitter:description" content="${esc(page.description)}" />
     <meta name="twitter:image" content="${URL_}/og-image.png" />
-    <link rel="alternate" type="text/plain" href="/llms.txt" title="Plain-text summary of EverAfter for AI tools" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Plain-text summary of Nuptera for AI tools" />
     ${verification}
     <script type="application/ld+json" id="ld-json">${ld({ '@context': 'https://schema.org', '@graph': graph })}</script>`
 }

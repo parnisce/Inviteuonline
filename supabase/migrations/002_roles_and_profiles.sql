@@ -1,4 +1,4 @@
--- EverAfter · Phase 2 · roles + profile names. Safe to re-run.
+-- Nuptera · Phase 2 · roles + profile names. Safe to re-run.
 -- Roles are assigned ONLY here (trigger) or by a Super Admin / SQL editor.
 -- The client can read its own role but can never insert/update/delete roles.
 

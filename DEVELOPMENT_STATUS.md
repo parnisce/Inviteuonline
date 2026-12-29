@@ -1,10 +1,10 @@
-# EverAfter — Development Status
+# Nuptera — Development Status
 
 Stack decision: keep Vite + React (JS) + Tailwind v4 + Supabase, deployed on Cloudflare.
 
 ## Phase 1 — Homepage  ✅ built, awaiting review
 Done
-- EverAfter brand tokens (`src/index.css`), Cormorant Garamond + Inter, logo (`Brand.jsx`)
+- Nuptera brand tokens (`src/index.css`), Cormorant Garamond + Inter, logo (`Brand.jsx`)
 - Sticky nav; hero; features; how it works; 6 template previews; dashboard preview; QR section
   (real scannable QR via `qrcode`); pricing (monthly/annual toggle); testimonials; FAQ; CTA; footer
 - Routes: `/`, `/pricing`, `/templates`, `/terms`, `/privacy` (+ existing login/register/reset)
@@ -22,7 +22,7 @@ Remaining / needs you
 ## Phase 2 — Login & Registration  ✅ built, awaiting live auth test
 Done
 - Restyled Login / Register (first+last name, confirm password, terms, strength hint) / Forgot password /
-  Reset password to the EverAfter split-screen design; loading, error and success states
+  Reset password to the Nuptera split-screen design; loading, error and success states
 - Email verification (`emailRedirectTo` → `/auth/callback`, resend), password recovery, secure logout
   (`signOut()` clears remember-me flags), "Remember me" (off = session ends with the browser)
 - Google/Apple buttons appear only when `VITE_AUTH_GOOGLE=true` / `VITE_AUTH_APPLE=true` and the provider is configured in Supabase
@@ -191,3 +191,8 @@ Before launch: confirm Supabase email verification is enabled and test accounts 
 
 `/about` page (data in `data/about.js`), `llms.txt` (short) and `llms-full.txt` (everything: about, features, live plan prices read from the database at build time,
 FAQ, templates, full Terms and Privacy). Every page links `llms.txt` with `<link rel="alternate">`. Prices in the AI files refresh on the next deploy.
+
+## Renamed to Nuptera (2026-12-29)
+
+All user-facing text, emails, legal pages, SEO/AI files, share image and favicon now say Nuptera. Migration 008 updates the stored site name. The package name,
+the Cloudflare project name and the pages.dev address are unchanged.

@@ -1,4 +1,4 @@
--- EverAfter · 007 · background music for invitations.
+-- Nuptera · 007 · background music for invitations.
 -- A separate PUBLIC bucket that accepts audio only. Only the wedding's couple (on a plan with the
 -- "invitation" feature, and within their storage limit) can upload or delete; guests cannot upload here.
 -- Safe to re-run.

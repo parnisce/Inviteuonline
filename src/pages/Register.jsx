@@ -21,7 +21,7 @@ function strengthOf(pw) {
 }
 
 export default function Register() {
-  useSeo({ title: 'Create account · EverAfter' })
+  useSeo({ title: 'Create account · Nuptera' })
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [values, setValues] = useState({ first: '', last: '', email: '', password: '', confirm: '', terms: false })
@@ -118,7 +118,7 @@ export default function Register() {
   return (
     <AuthLayout switchLink={switchLink}>
       <h1 className="text-center font-display text-4xl font-semibold text-forest">Create your account</h1>
-      <p className="mt-2 text-center text-sm text-forest/75">Start planning your wedding with EverAfter</p>
+      <p className="mt-2 text-center text-sm text-forest/75">Start planning your wedding with Nuptera</p>
       <form noValidate className="mt-8 space-y-4" onSubmit={onSubmit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="first" label="First name" icon="user" autoComplete="given-name" value={values.first} onChange={set('first')} error={errors.first} />

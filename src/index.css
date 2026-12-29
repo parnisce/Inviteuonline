@@ -5,7 +5,7 @@
   --font-script: 'Great Vibes', 'Cormorant Garamond', cursive;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* EverAfter palette. Legacy names (paper/cream/ink/bark/blush/golddeep/clay)
+  /* Nuptera palette. Legacy names (paper/cream/ink/bark/blush/golddeep/clay)
      are remapped so the Phase 2 auth pages keep working until restyled. */
   --color-forest: #102f26;
   --color-deep: #0b261f;

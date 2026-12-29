@@ -27,7 +27,7 @@ export default class ErrorBoundary extends Component {
     return (
       <main role="alert" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', background: '#F8F5EE', color: '#102F26', fontFamily: 'Georgia, serif', textAlign: 'center' }}>
         <div style={{ maxWidth: '28rem' }}>
-          <p style={{ letterSpacing: '.3em', fontSize: '.7rem', textTransform: 'uppercase', color: '#9B7B4B' }}>EverAfter</p>
+          <p style={{ letterSpacing: '.3em', fontSize: '.7rem', textTransform: 'uppercase', color: '#9B7B4B' }}>Nuptera</p>
           <h1 style={{ fontSize: '2.2rem', margin: '.6rem 0' }}>Something went wrong</h1>
           <p style={{ fontFamily: 'system-ui, sans-serif', lineHeight: 1.6, opacity: .8 }}>This page hit an unexpected problem. Your saved work is safe. Reloading usually fixes it.</p>
           <div style={{ marginTop: '1.5rem', display: 'flex', gap: '.75rem', justifyContent: 'center', flexWrap: 'wrap', fontFamily: 'system-ui, sans-serif' }}>

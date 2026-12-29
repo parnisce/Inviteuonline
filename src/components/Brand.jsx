@@ -11,9 +11,9 @@ export function Heart({ className = 'h-7 w-7' }) {
 
 export default function Brand({ light = false, to = '/', className = '' }) {
   return (
-    <Link to={to} className={`inline-flex flex-col items-center leading-none ${className}`} aria-label="EverAfter home">
+    <Link to={to} className={`inline-flex flex-col items-center leading-none ${className}`} aria-label="Nuptera home">
       <Heart className="h-6 w-6" />
-      <span className={`font-display text-[1.65rem] font-semibold tracking-tight ${light ? 'text-warm' : 'text-forest'}`}>EverAfter</span>
+      <span className={`font-display text-[1.65rem] font-semibold tracking-tight ${light ? 'text-warm' : 'text-forest'}`}>Nuptera</span>
       <span className="mt-0.5 text-[0.5rem] font-semibold uppercase tracking-[0.32em] text-gold">Wedding Planner</span>
     </Link>
   )

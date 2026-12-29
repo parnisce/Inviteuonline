@@ -9,7 +9,7 @@ import { EMAIL_RE, friendlyAuthError } from '@/lib/auth'
 import { useSeo } from '@/lib/useSeo'
 
 export default function ForgotPassword() {
-  useSeo({ title: 'Forgot password · EverAfter' })
+  useSeo({ title: 'Forgot password · Nuptera' })
   const [email, setEmail] = useState('')
   const [error, setError] = useState()
   const [banner, setBanner] = useState(null)

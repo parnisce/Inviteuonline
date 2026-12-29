@@ -14,9 +14,9 @@ import { friendlyDbError } from '../lib'
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 function openInvoice(p, user, wedding, planName) {
   const html = `<!doctype html><meta charset="utf-8"><title>Invoice ${esc(p.invoice_number)}</title><style>body{font:14px Helvetica,Arial,sans-serif;color:#102F26;max-width:640px;margin:40px auto;padding:0 20px}h1{font:600 30px Georgia,serif;margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{padding:10px 0;border-bottom:1px solid #E6E0D5;text-align:left}td:last-child,th:last-child{text-align:right}.m{color:#5b6b64}@media print{button{display:none}}</style>
-<h1>EverAfter</h1><p class="m">Invoice ${esc(p.invoice_number)} · ${esc(dateFmt(p.paid_at || p.created_at))}</p>
+<h1>Nuptera</h1><p class="m">Invoice ${esc(p.invoice_number)} · ${esc(dateFmt(p.paid_at || p.created_at))}</p>
 <p><b>Billed to</b><br>${esc(user?.user_metadata?.full_name || '')}<br>${esc(user?.email)}<br>${esc(wedding?.couple_name)}</p>
-<table><tr><th>Description</th><th>Amount</th></tr><tr><td>EverAfter ${esc(planName || p.plan_id || 'subscription')} — ${esc(p.billing_period || '')} billing</td><td>${esc(peso(p.amount))}</td></tr><tr><td><b>Total paid</b></td><td><b>${esc(peso(p.amount))}</b></td></tr></table>
+<table><tr><th>Description</th><th>Amount</th></tr><tr><td>Nuptera ${esc(planName || p.plan_id || 'subscription')} — ${esc(p.billing_period || '')} billing</td><td>${esc(peso(p.amount))}</td></tr><tr><td><b>Total paid</b></td><td><b>${esc(peso(p.amount))}</b></td></tr></table>
 <p class="m">Payment method: ${esc(p.provider)} · Status: ${esc(p.status)}</p><button onclick="print()">Print / Save as PDF</button>`
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
   window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000)
@@ -99,7 +99,7 @@ export default function Subscription() {
               : isOwner && (PAYMENT_PROVIDERS.length > 0 && amt != null
                 ? <Btn className="mt-4 !py-1.5 text-xs" disabled={!!busy} onClick={() => checkout(p)}>{busy === p.id ? 'Redirecting…' : ent?.status === 'active' ? `Switch to ${p.name}` : `Choose ${p.name}`}</Btn>
                 : <Btn variant="ghost" className="mt-4 !py-1.5 text-xs" onClick={() => request(p)}>Request this plan</Btn>)}</div>) })}</div>
-        <p className="mt-4 text-xs text-forest/60">{PAYMENT_PROVIDERS.length ? 'You’ll be taken to our payment partner’s secure page. Prices come from our plan list and are confirmed server-side. Card details never touch EverAfter.' : 'Online checkout isn’t enabled yet. Plan changes are handled by our team within one business day.'}</p>
+        <p className="mt-4 text-xs text-forest/60">{PAYMENT_PROVIDERS.length ? 'You’ll be taken to our payment partner’s secure page. Prices come from our plan list and are confirmed server-side. Card details never touch Nuptera.' : 'Online checkout isn’t enabled yet. Plan changes are handled by our team within one business day.'}</p>
       </Card>
       {isOwner && ent?.status !== 'cancelled' && <Card title="Cancel subscription"><p className="text-sm text-forest/75">Cancelling stops renewals. <b>Your wedding data is never deleted</b> — you can still view and export it.</p><Btn variant="danger" className="mt-3" onClick={() => setCancel(true)}>Cancel subscription</Btn></Card>}
       <Card title="Billing history">{data?.payments?.length ? <DataTable data={data.payments} pageSize={5} searchPlaceholder="Search…" columns={[

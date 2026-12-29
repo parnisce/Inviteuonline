@@ -1,4 +1,4 @@
--- EverAfter security & billing tests. Run in the Supabase SQL Editor AFTER migrations 001–005 (staging/dev project, not production).
+-- Nuptera security & billing tests. Run in the Supabase SQL Editor AFTER migrations 001–005 (staging/dev project, not production).
 -- Everything happens inside one transaction that ROLLS BACK, so no data is left behind.
 -- Any failure aborts with "TEST FAILED: ..."; success ends with the row "ALL SECURITY TESTS PASSED".
 begin;

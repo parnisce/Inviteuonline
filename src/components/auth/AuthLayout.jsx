@@ -16,7 +16,7 @@ export default function AuthLayout({ switchLink, children }) {
           <article className="relative w-72 -rotate-2 rounded-2xl border border-gold/50 bg-forest p-9 shadow-2xl">
             <div className="pointer-events-none absolute inset-2 rounded-xl border border-gold/30" />
             <Heart className="mx-auto h-9 w-9" />
-            <p className="mt-3 font-display text-4xl font-semibold">EverAfter</p>
+            <p className="mt-3 font-display text-4xl font-semibold">Nuptera</p>
             <p className="mt-1 text-[0.6rem] font-semibold uppercase tracking-[0.35em] text-gold">Wedding Planner</p>
             <span className="mx-auto mt-5 block h-px w-12 bg-gold/60" />
             <p className="mt-4 font-display text-lg italic text-warm/80">Your Wedding. Beautifully Organized.</p>

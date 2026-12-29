@@ -44,6 +44,6 @@ test('legal text uses the configured operator and contact, and says nothing when
   const a = buildLegal('privacy', { company: 'Acme Events', contactEmail: 'hi@acme.test' })
   assert.match(a.intro, /Acme Events/)
   assert.ok(a.sections.some(([, ps]) => ps.some((p) => p.includes('hi@acme.test'))))
-  const b = buildLegal('terms', { company: 'EverAfter', contactEmail: '' })
+  const b = buildLegal('terms', { company: 'Nuptera', contactEmail: '' })
   assert.doesNotMatch(JSON.stringify(b), /undefined|mailto:/)
 })

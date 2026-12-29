@@ -20,7 +20,7 @@ export default function Onboarding() {
   const [v, setV] = useState({ one: '', two: '', ceremony: 'Garden', date: '', venue: '', style: 'Romantic', guests: '100', budget: '', plan: '', billing: 'monthly' })
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { document.title = 'Set up your wedding · EverAfter' }, [])
+  useEffect(() => { document.title = 'Set up your wedding · Nuptera' }, [])
   useEffect(() => { if (!v.plan && plans.length) setV((x) => ({ ...x, plan: (plans.find((p) => p.is_recommended) ?? plans[0]).id })) }, [plans, v.plan])
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }))
 

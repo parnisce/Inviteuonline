@@ -1,4 +1,4 @@
-# EverAfter — soft-launch checklist
+# Nuptera — soft-launch checklist
 
 Live site: https://inviteuonline.pages.dev · Supabase project: `synieoxljnlnzctwvash`
 Audit date: 2026-12-29. "Checked" means I ran it; "You" means it needs your Supabase, Cloudflare or provider accounts.
@@ -49,7 +49,7 @@ Run `supabase/tests/security_tests.sql`. It must end with `ALL SECURITY TESTS PA
 - Unknown addresses now show a real 404 page (`noindex`) instead of silently showing the homepage.
 - A crashed page now shows a friendly "Something went wrong" screen with Reload and Home buttons instead of a blank page; a failed download right after a new release reloads once automatically.
 - Terms and Privacy were placeholder stubs; now full documents.
-- Invented contact email `hello@everafter.app` and the generic social links removed; they come from settings you control.
+- The invented contact email and the generic social links were removed; they come from settings you control.
 - Placeholder testimonials are hidden (`VITE_SHOW_TESTIMONIALS=false`) until you have real reviews.
 - Demo QR on the homepage points at this site instead of a domain you do not own.
 - Added `robots.txt` (keeps `/app`, `/admin`, `/checkin` out of search), `sitemap.xml`, and share-preview tags.
@@ -68,7 +68,7 @@ Run `supabase/tests/security_tests.sql`. It must end with `ALL SECURITY TESTS PA
 The login, register, forgot-password and resend-verification forms now show a Turnstile check, and Supabase verifies it on the
 server, so a bot that skips the widget is still refused. Google/Apple sign-in is not affected. Do the steps **in this order**:
 
-1. **Create the widget.** Cloudflare dashboard → **Turnstile** → **Add widget**. Name it `EverAfter`; add the hostnames
+1. **Create the widget.** Cloudflare dashboard → **Turnstile** → **Add widget**. Name it `Nuptera`; add the hostnames
    `inviteuonline.pages.dev` (and your custom domain later); mode **Managed**. Copy the **Site key** and the **Secret key**.
 2. **Give the site key to the website.** Cloudflare → Workers & Pages → your project → Settings → Variables and secrets (build):
    add `VITE_TURNSTILE_SITE_KEY` = the Site key. Redeploy and wait until the new version is live.
@@ -96,7 +96,7 @@ so they are protected by the per-address rate limits in the database instead.
 - Couples' invitations (`/w/...`), the app and the admin carry `noindex` and are never search results.
 
 **What you do**
-1. **Get a custom domain** (for example `everafter.ph`) and set `VITE_SITE_URL=https://your-domain` in Cloudflare, then redeploy. A `pages.dev` address ranks poorly
+1. **Get a custom domain** (for example `your-domain.com`) and set `VITE_SITE_URL=https://your-domain` in Cloudflare, then redeploy. A `pages.dev` address ranks poorly
    and its reputation is shared with every other site on it. Add the domain to the Turnstile widget and to the Supabase redirect URLs too.
 2. **Google Search Console** → add the site → choose the HTML tag method → put the `content` value into `VITE_GOOGLE_SITE_VERIFICATION`, redeploy, click Verify,
    then submit `/sitemap.xml`.
@@ -112,7 +112,7 @@ Nobody can promise a ranking or an AI citation. This makes the site fully readab
 
 | Address | What it is |
 |---|---|
-| `/llms.txt` | Short plain-text summary: what EverAfter is, key facts, pages, plans, FAQ, templates. |
+| `/llms.txt` | Short plain-text summary: what Nuptera is, key facts, pages, plans, FAQ, templates. |
 | `/llms-full.txt` | Everything in one file: About, features, how it works, **current plans and prices**, FAQ, all templates, the full Terms and the full Privacy Policy. |
 | `/about` | A real About page (also in the sitemap and structured data). |
 | `/terms`, `/privacy` | The Terms and Conditions and Privacy Policy pages (full documents, linked in the footer and the sign-up form). |
@@ -120,3 +120,14 @@ Nobody can promise a ranking or an AI citation. This makes the site fully readab
 Plans and prices in `llms-full.txt` are read from your plans table **when the site is built**. After you change a price or plan in the admin, trigger a
 new deploy (Cloudflare → Deployments → Retry, or push any commit) so the AI files update. The pricing page and its structured data are always live.
 Set `VITE_CONTACT_EMAIL` and `VITE_COMPANY_NAME` before deploying so the AI files, About, Terms and Privacy carry your real contact details.
+
+## 10. After the rename to Nuptera
+
+The product is now called **Nuptera** everywhere in the code, emails, legal pages, SEO and AI files, share image and favicon. Things that live outside the code:
+
+- Run `supabase/migrations/008_rename_nuptera.sql` in the Supabase SQL Editor (updates the stored site name; safe to re-run).
+- Supabase → Authentication → Email Templates: edit the confirmation, reset and invite emails if they mention the old name, and set the sender name.
+- Resend: set `EMAIL_FROM` to `Nuptera <hello@your-domain>` once the domain is verified.
+- Cloudflare: rename the Turnstile widget; set `VITE_COMPANY_NAME` if you set it before (an old value of `EverAfter` would override the new default).
+- Xendit / Stripe / Google Search Console: use the new name for the business display name.
+- The address is still `inviteuonline.pages.dev` until you add a custom domain (see section 3). Search the trademark register (IPOPHL) and domain availability for the name before you print or advertise it.
