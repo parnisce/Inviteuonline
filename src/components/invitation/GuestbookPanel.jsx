@@ -31,9 +31,14 @@ export default function GuestbookPanel({ slug, data, accent = '#102F26', preview
     if (file.size > 25 * 1048576) return setNote({ bad: true, t: 'That photo is too large (limit 25 MB).' })
     let img
     try { img = await prepareImage(file) } catch (err) { return setNote({ bad: true, t: err.message }) }
-    const path = `${data.wedding_id}/guest/${crypto.randomUUID()}.jpg`
+    // Ask for a one-time upload slot first; the server rate-limits this and the storage rule only accepts that exact file name.
+    const { data: path, error: slot } = await supabase.rpc('request_guest_photo_upload', { p_slug: slug })
+    if (slot || !path) {
+      const m = slot?.message ?? ''
+      return setNote({ bad: true, t: m.includes('rate_limited') ? 'Too many photos right now. Please try again in a little while.' : m.includes('photos_full') ? 'This album is full, so no more photos can be added.' : 'Photo sharing is closed for this wedding.' })
+    }
     const { error: up } = await supabase.storage.from('wedding-media').upload(path, img.blob, { contentType: img.type })
-    if (up) return setNote({ bad: true, t: 'We couldn’t upload that photo. Photo sharing may be closed.' })
+    if (up) return setNote({ bad: true, t: 'We couldn’t upload that photo. Please try again.' })
     const { error: reg } = await supabase.rpc('register_guest_photo', { p_slug: slug, p_path: path, p_name: f.name })
     setNote(reg ? { bad: true, t: 'Upload failed. Please try again.' } : { t: 'Thank you! Your photo was shared with the couple.' })
   }

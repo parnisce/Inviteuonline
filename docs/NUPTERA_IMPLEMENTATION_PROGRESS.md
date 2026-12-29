@@ -119,3 +119,11 @@ model and the AI provider.
 - Approve updating the Privacy Policy to say conversations are sent to the AI provider (needed before switching it on).
 - Whether and how reminders may be sent after approval (email only, or other channels).
 - Whether to pay for image generation for Lumi.
+
+## Guest upload slots (2026-12-29)
+
+Closed the open anonymous upload rule found in the review (`docs/NUPTERA_REVIEW.md`, observation 1). **New:** `supabase/migrations/014_guest_upload_slots.sql`
+(table `guest_upload_slots`, functions `request_guest_photo_upload` and `guest_slot_open`, a replaced storage rule and a stricter `register_guest_photo`).
+**Modified:** `src/components/invitation/GuestbookPanel.jsx` (requests a slot first, clearer messages), `supabase/ALL_IN_ORDER.sql`, `tests/db/security.sql`
+(new section F, 22 checks) and `tests/db/bootstrap.sql` (adds Supabase's unique file-name index to the stand-in). Database suite: 294 checks pass.
+Not verified: the real Supabase Storage service enforcing the rule from the browser SDK, and the visitor-address header that the per-visitor limit reads.
