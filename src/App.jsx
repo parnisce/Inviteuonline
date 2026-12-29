@@ -31,7 +31,7 @@ const PlansPage = named('PlansPage'), TemplatesPage2 = named('TemplatesPage'), F
 const WeddingProvider = lazy(() => import('@/app/WeddingContext').then((m) => ({ default: m.WeddingProvider })))
 const AppLayout = lazy(() => import('@/app/AppLayout'))
 const ap = (n) => lazy(() => import(`@/app/pages/${n}.jsx`))
-const Onboarding = ap('Onboarding'), AppOverview = ap('Overview'), Checklist = ap('Checklist'), Budget = ap('Budget'), Guests = ap('Guests'), Invitations = ap('Invitations'), Seating = ap('Seating'), Vendors = ap('Vendors'), Timeline = ap('Timeline'), Memories = ap('Memories'), WebsiteSettings = ap('WebsiteSettings'), Team = ap('Team'), Subscription = ap('Subscription'), AccountSettings = ap('AccountSettings')
+const Onboarding = ap('Onboarding'), AiCenter = ap('AiCenter'), AppOverview = ap('Overview'), Checklist = ap('Checklist'), Budget = ap('Budget'), Guests = ap('Guests'), Invitations = ap('Invitations'), Seating = ap('Seating'), Vendors = ap('Vendors'), Timeline = ap('Timeline'), Memories = ap('Memories'), WebsiteSettings = ap('WebsiteSettings'), Team = ap('Team'), Subscription = ap('Subscription'), AccountSettings = ap('AccountSettings')
 
 const pub = (n) => lazy(() => import(`@/pages/public/${n}.jsx`))
 const PublicInvitation = pub('PublicInvitation'), PublicRsvp = pub('PublicRsvp'), GuestPass = pub('GuestPass'), PublicMemories = pub('PublicMemories')
@@ -98,6 +98,7 @@ export default function App() {
             <Route path="guests" element={<Guests />} />
             <Route path="invitations" element={<Invitations />} />
             <Route path="seating" element={<Seating />} />
+            <Route path="ai" element={<AiCenter />} />
             <Route path="vendors" element={<Vendors />} />
             <Route path="timeline" element={<Timeline />} />
             <Route path="memories" element={<Memories />} />
