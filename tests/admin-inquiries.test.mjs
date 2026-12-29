@@ -25,8 +25,8 @@ test('migration 016: inquiry submission is service-role only, reads are super-ad
 })
 
 test('admin area: All Users and Inquiries are in the sidebar and routes; admin sign-in is separate and signs non-admins out', () => {
-  const nav = read('src/admin/AdminLayout.jsx'), app = read('src/App.jsx'), login = read('src/pages/AdminLogin.jsx'), guard = read('src/components/RequireRole.jsx')
-  assert.match(nav, /\['users', 'All Users'\]/); assert.match(nav, /\['inquiries', 'Inquiries'\]/)
+  const nav = read('src/admin/nav.js'), app = read('src/App.jsx'), login = read('src/pages/AdminLogin.jsx'), guard = read('src/components/RequireRole.jsx')
+  assert.match(nav, /\['users', 'All users'/); assert.match(nav, /\['inquiries', 'Inquiries'/)
   assert.match(app, /path="users"/); assert.match(app, /path="inquiries"/); assert.match(app, /path="\/admin\/login"/); assert.match(app, /path="\/contact"/)
   assert.match(login, /roles\.includes\('super_admin'\)/); assert.match(login, /auth\.signOut\(\)/)
   assert.match(guard, /'\/admin\/login'/)
