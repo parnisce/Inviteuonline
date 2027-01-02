@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "prebuild": "oxlint --quiet src",
     "build": "vite build && node scripts/prerender.mjs",
     "lint": "oxlint",
     "preview": "npm run build && wrangler dev",
