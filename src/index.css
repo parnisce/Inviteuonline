@@ -132,3 +132,26 @@ details summary::-webkit-details-marker {
   .hero-shimmer { animation: none; opacity: 1; color: #102F26; background: none; }
   .hero-sheen { display: none; }
 }
+
+/* Homepage dashboard preview: tab-by-tab animation */
+@keyframes dash-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes dash-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes dash-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes dash-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+@keyframes dash-tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes dash-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes dash-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(63, 143, 95, .5); } 50% { box-shadow: 0 0 0 5px rgba(63, 143, 95, 0); } }
+@keyframes dash-progress { from { width: 0; } to { width: 100%; } }
+.dash-in { animation: dash-in .5s cubic-bezier(.2, .7, .2, 1) both; height: 100%; }
+.dash-rise { animation: dash-rise .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 120ms); }
+.dash-grow { transform-origin: left; animation: dash-grow .9s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 300ms); }
+.dash-grow-x { transform-origin: left; animation: dash-grow .9s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 160ms + 250ms); }
+.dash-pop { transform-box: fill-box; transform-origin: center; animation: dash-pop .4s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(var(--i, 0) * 60ms + 350ms); }
+.dash-tick { stroke-dasharray: 1; animation: dash-tick .4s ease-out both; animation-delay: calc(var(--i, 0) * 260ms + 600ms); }
+.dash-type { animation: dash-type 1.3s steps(19, end) .7s both; }
+.dash-pulse { animation: dash-pulse 1.8s ease-out infinite; }
+.dash-progress { animation-name: dash-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .dash-in, .dash-rise, .dash-grow, .dash-grow-x, .dash-pop, .dash-tick, .dash-type, .dash-pulse, .dash-progress { animation: none; }
+  .dash-tick { stroke-dasharray: none; }
+}
