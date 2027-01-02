@@ -10,9 +10,9 @@ const OPENING = [['default', 'Template default'], ['envelope', 'Envelope'], ['ca
 
 /** Public, read-only demo of one template filled with sample content (nothing here is saved or sent). */
 export default function TemplateDemo() {
-  useSeo(t ? `/templates/preview/${t.id}` : { title: 'Template not found · Nuptera' })
   const { id } = useParams()
   const t = TEMPLATES.find((x) => x.id === id)
+  useSeo(t ? `/templates/preview/${t.id}` : { title: 'Template not found · Nuptera' })
   const nav = useNavigate()
   const [q, setQ] = useSearchParams()
   const [device, setDevice] = useState('phone')
