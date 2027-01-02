@@ -62,7 +62,7 @@ function OverviewTab({ days }) {
           <span>Open suggestions: <b>{num(d.recommendations_open)}</b></span>
           <span>Jobs: <b>{num(d.jobs.queued)}</b> queued · <b>{num(d.jobs.running)}</b> running · <b>{num(d.jobs.failed)}</b> failed</span>
         </div>
-        {!d.enabled && <p className="mt-3 text-sm text-forest/70">Before switching on, set the <code>ANTHROPIC_API_KEY</code> secret and a monthly spending limit with your AI provider.</p>}
+        {!d.enabled && <p className="mt-3 text-sm text-forest/70">Before switching on, set the <code>OPENROUTER_API_KEY</code> secret (an OpenRouter key with a credit limit) and turn the AI on in Platform Settings.</p>}
       </Card>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="AI requests" value={num(t.requests)} hint={`${num(t.ok)} answered`} />
@@ -122,7 +122,7 @@ function AgentCard({ agent, onSaved }) {
   const [f, setF] = useState({ enabled: agent.enabled, model: agent.model ?? '', cap: agent.monthly_cap_per_wedding ?? '', instructions: agent.instructions ?? '' })
   const [busy, setBusy] = useState(false)
   const dirty = f.enabled !== agent.enabled || f.model !== (agent.model ?? '') || String(f.cap) !== String(agent.monthly_cap_per_wedding ?? '') || f.instructions !== (agent.instructions ?? '')
-  const modelOk = f.model === '' || /^[A-Za-z0-9._:-]{1,80}$/.test(f.model)
+  const modelOk = f.model === '' || /^[A-Za-z0-9._:/-]{1,100}$/.test(f.model)
   const capOk = f.cap === '' || (Number.isInteger(Number(f.cap)) && Number(f.cap) >= 0 && Number(f.cap) <= 100000)
   const save = async () => {
     setBusy(true)
@@ -136,7 +136,7 @@ function AgentCard({ agent, onSaved }) {
       <p className="mb-3 text-sm text-forest/70">{agent.description}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium text-forest">Model
-          <input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder="Platform default" className={inputCls} aria-invalid={!modelOk} />
+          <input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder="Platform default, e.g. anthropic/claude-sonnet-5.6" className={inputCls} aria-invalid={!modelOk} />
           <span className="mt-1 block text-xs font-normal text-forest/55">Leave empty to use the platform default. Letters, numbers and . _ : - only.</span></label>
         <label className="text-sm font-medium text-forest">Monthly messages per wedding
           <input type="number" min="0" max="100000" value={f.cap} onChange={(e) => setF({ ...f, cap: e.target.value })} placeholder="No extra limit" className={inputCls} aria-invalid={!capOk} />

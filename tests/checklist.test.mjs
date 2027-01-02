@@ -80,7 +80,8 @@ test('the combined SQL file includes this migration unchanged', () => {
   const all = read('supabase/ALL_IN_ORDER.sql')
   const marker = '-- ===== supabase/migrations/018_checklist.sql =====\n'
   assert.ok(all.includes(marker))
-  assert.equal(all.slice(all.indexOf(marker) + marker.length).trim(), sql.trim())
+  const from = all.indexOf(marker) + marker.length, next = all.indexOf('\n-- ===== supabase/migrations/', from)   // up to the next migration, if any
+  assert.equal(all.slice(from, next === -1 ? undefined : next).trim(), sql.trim())
 })
 
 test('the page shows every task on one page, with filters, overdue marking and the add button', () => {

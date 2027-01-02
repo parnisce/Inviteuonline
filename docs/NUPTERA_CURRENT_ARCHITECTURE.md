@@ -36,6 +36,6 @@ Billing/admin: `plans`, `subscriptions`, `subscription_events`, `payments`, `pro
 |---|---|
 | Model calls, tool loop, approvals | New Edge Function `ai-chat` (+ `ai-approve`), service role, membership re-checked per request |
 | Tool registry | `supabase/functions/_shared/ai/tools.ts` (pure functions, unit-tested) |
-| Provider layer | `supabase/functions/_shared/ai/provider.ts` (Anthropic first, interface for others) |
+| Provider layer | `supabase/functions/_shared/ai/provider.ts` (OpenRouter and Anthropic direct, behind one interface) |
 | Storage | New `ai_*` tables with RLS (migration 009) |
 | UI | `src/app/pages/AiCenter.jsx` at `/app/ai`; admin section `/admin/ai` later |

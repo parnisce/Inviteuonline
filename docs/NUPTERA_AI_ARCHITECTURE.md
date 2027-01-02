@@ -9,7 +9,7 @@ Supabase Edge Functions (Deno, service role, user identified from the JWT by req
   ai-chat:    rate_limit → ai_authorize (SQL) → load context → runAgent(provider, tools) → store messages + usage
   ai-approve: rate_limit → ai_resolve_action (SQL, one transaction)
 Postgres:  ai_* tables (RLS), ai_authorize(), ai_resolve_action(), ai_status()
-Model provider (Anthropic Messages API), server-side key only
+Model provider (OpenRouter, or the Anthropic Messages API directly), server-side key only
 ```
 
 ## Request flow (`ai-chat`)
@@ -26,7 +26,7 @@ Model provider (Anthropic Messages API), server-side key only
 - **The model never chooses the wedding.** `weddingId` is fixed in the tool context after `ai_authorize`. A `wedding_id` in tool arguments is ignored (covered by a unit test).
 - **Reads are direct, writes are proposals.** The only write tools create an `ai_action_requests` row. Wedding data changes only when a person approves and `ai_resolve_action` runs.
 - **No arbitrary SQL and no outbound messages.** There is no tool that sends email, contacts vendors, pays, publishes or edits money fields.
-- **Provider independence.** `provider.ts` defines a `Provider` function type. Anthropic is one implementation (retries on 429 and 5xx, 45-second timeout, key only in a header).
+- **Provider independence.** `provider.ts` defines a `Provider` function type. There are two implementations. **OpenRouter** (preferred, used when `OPENROUTER_API_KEY` is set): one OpenAI-compatible endpoint for many models; messages and tool calls are translated from and to the internal Anthropic-style blocks; requests ask for providers that support tools and do not keep prompts (`data_collection: deny`); the real cost comes back in the response; retries on 429, 408 and 5xx, including an error body sent with HTTP 200; 60-second timeout; key only in the Authorization header. **Anthropic direct** (when only `ANTHROPIC_API_KEY` is set): retries on 429 and 5xx, 45-second timeout, key only in a header. `resolveModel` ignores a model name written for the other provider and falls back to the provider's default.
 
 ## Not built yet
 Streaming, NIA delegating to specialists automatically (the user picks the agent), image generation, tools that change budget, vendor or timeline records, sending reminders or messages, and searching past conversations or uploaded documents (only saved memory notes are searched by meaning). Background jobs, the admin AI pages and semantic memory are built; see the roadmap.

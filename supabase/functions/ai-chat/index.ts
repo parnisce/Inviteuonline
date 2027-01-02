@@ -5,7 +5,7 @@ import { admin, cors, env, json, requireUser } from '../_shared/common.ts'
 import { buildSystemPrompt, isAgentId } from '../_shared/ai/agents.ts'
 import { estimateCostUsd, fence, safeText, trimHistory } from '../_shared/ai/logic.ts'
 import { runAgent } from '../_shared/ai/loop.ts'
-import { anthropicProvider, ProviderError, type Msg } from '../_shared/ai/provider.ts'
+import { ProviderError, resolveModel, selectProvider, type Msg } from '../_shared/ai/provider.ts'
 import { toolsFor } from '../_shared/ai/tools.ts'
 import { relevantMemories, supabaseEmbedder } from '../_shared/ai/embeddings.ts'
 
@@ -61,8 +61,8 @@ Deno.serve(async (req) => {
       conversationId = ins.data.id
     }
 
-    const apiKey = env('ANTHROPIC_API_KEY', false)
-    if (!apiKey) return json({ error: 'ai_not_configured' }, 503, c)
+    const chosen = selectProvider((k) => env(k, false))   // OpenRouter if OPENROUTER_API_KEY is set, else Anthropic direct
+    if (!chosen) return json({ error: 'ai_not_configured' }, 503, c)
 
     const embedder = supabaseEmbedder()
     const [{ data: w }, recall, { data: past }, { data: setting }] = await Promise.all([
@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
       db.from('ai_messages').select('role,content').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(30),
       db.from('platform_settings').select('value').eq('key', 'ai_default_model').maybeSingle(),
     ])
-    const model = agent.model || env('AI_MODEL', false) || (typeof setting?.value === 'string' ? setting.value : '') || 'claude-sonnet-5-6'
+    const model = resolveModel(chosen.kind, [agent.model, env('AI_MODEL', false), setting?.value])   // a name meant for the other provider is skipped
     const today = manilaToday()
     const system = buildSystemPrompt({ id: agentId, instructions: agent.instructions }, { today, coupleName: safeText(w?.couple_name, 120) || 'the couple', weddingDate: w?.wedding_date ?? null, venue: w?.venue ?? null,
       memories: recall.rows.map((m: { kind: string; content: string }) => `- [${m.kind}] ${fence('saved_memory', m.content, 300)}`) })
@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     const before = new Date().toISOString()
     let result
     try {
-      result = await runAgent({ provider: anthropicProvider({ apiKey }), model, system, history, tools: toolsFor(agentId, { db, weddingId, userId: user.id, conversationId: conversationId!, agentId, today, embedder }) })
+      result = await runAgent({ provider: chosen.provider, model, system, history, tools: toolsFor(agentId, { db, weddingId, userId: user.id, conversationId: conversationId!, agentId, today, embedder }) })
     } catch (e) {
       const code = e instanceof ProviderError ? e.message : 'ai_failed'
       await db.from('ai_usage_logs').insert({ wedding_id: weddingId, user_id: user.id, agent_id: agentId, model, status: 'error', error: code, duration_ms: Date.now() - started })
@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
     await db.from('ai_messages').insert({ conversation_id: conversationId, wedding_id: weddingId, role: 'assistant', content: result.text.slice(0, 20000), tool_calls: result.toolTrace })
     await db.from('ai_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId)
     await db.from('ai_usage_logs').insert({ wedding_id: weddingId, user_id: user.id, agent_id: agentId, model, input_tokens: result.inputTokens, output_tokens: result.outputTokens,
-      est_cost_usd: estimateCostUsd(result.inputTokens, result.outputTokens, Number(env('AI_PRICE_IN_PER_MTOK', false)) || 0, Number(env('AI_PRICE_OUT_PER_MTOK', false)) || 0), duration_ms: Date.now() - started, status: 'ok' })
+      est_cost_usd: result.costUsd ?? estimateCostUsd(result.inputTokens, result.outputTokens, Number(env('AI_PRICE_IN_PER_MTOK', false)) || 0, Number(env('AI_PRICE_OUT_PER_MTOK', false)) || 0), duration_ms: Date.now() - started, status: 'ok' })
     const { data: actions } = await db.from('ai_action_requests').select('id,title,description,action_type,expires_at').eq('conversation_id', conversationId).eq('status', 'pending').gte('created_at', before)
     return json({ conversation_id: conversationId, reply: result.text, actions: actions ?? [], agent: agentId }, 200, c)
   } catch (_e) {

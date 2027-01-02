@@ -15,7 +15,7 @@ Couples add, edit and delete notes in the panel. Assistants may only propose a m
 ## Switching it on (operator)
 1. Run the migrations.
 2. Deploy `ai-chat` and `ai-approve`.
-3. Set the secret `ANTHROPIC_API_KEY`, and set a spending limit at the provider first.
+3. Set the secret `OPENROUTER_API_KEY` (or `ANTHROPIC_API_KEY` for Anthropic direct), and set a credit limit on the key at the provider first.
 4. Set the platform setting `ai_enabled` to `true`.
 5. Check the plan limits in Admin → Plans.
 

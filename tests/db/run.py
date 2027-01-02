@@ -5,7 +5,8 @@ Supabase the SQL relies on (roles, auth, storage), then:
 
   1. applies profiles.sql and every migration in order,
   2. applies them all a second time (they must be safe to re-run),
-  3. applies the combined supabase/ALL_IN_ORDER.sql to a fresh database and compares it with step 1,
+  3. applies the combined supabase/ALL_IN_ORDER.sql to a fresh database and compares it with step 1; also applies
+     supabase/UPGRADE_009_TO_019.sql on top of a database at migration 008 and compares that,
   4. runs functional.sql (AI features, approvals, memory, automations, admin reports),
   5. runs security.sql (anonymous visitors, cross-couple access, member management, admin, storage).
 
@@ -68,6 +69,19 @@ a, b = scalar(objects), scalar(objects, 'combined')
 print(f'   migrations: {a}\n   combined:   {b}')
 if a != b:
     failures.append(f'combined ALL_IN_ORDER.sql differs from the migrations ({a} vs {b})')
+
+# 3b. a database that is at migration 008 (where the AI pages are missing) plus the single-paste upgrade file must end up the same
+UPGRADE = os.path.join(SQL, 'UPGRADE_009_TO_019.sql')
+if os.path.exists(UPGRADE):
+    psql(['-c', 'create database upgraded'])
+    psql(['-v', 'ON_ERROR_STOP=1', '-f', boot], 'upgraded')
+    upto008 = [f for f in MIGRATIONS if not os.path.basename(f)[:3].isdigit() or int(os.path.basename(f)[:3]) <= 8]
+    apply(upto008, 'upgraded', '3b. profiles + migrations up to 008 on a fresh database')
+    apply([UPGRADE], 'upgraded', '3c. the single-paste upgrade file on top of that')
+    c = scalar(objects, 'upgraded')
+    print(f'   upgraded:   {c}')
+    if a != c:
+        failures.append(f'UPGRADE_009_TO_019.sql does not produce the same database as the migrations ({a} vs {c})')
 
 # 4 and 5. behaviour and permissions
 total_pass = 0

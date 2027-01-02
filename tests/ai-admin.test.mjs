@@ -46,7 +46,7 @@ test('the periods and groups are clamped or whitelisted', () => {
   assert.match(sql, /p_group not in \('wedding', 'agent', 'model'\)/)
 })
 test('ai-chat enforces the per-agent cap before creating a conversation or calling the model', () => {
-  const capAt = chat.indexOf('ai_agent_quota_ok'), insertAt = chat.indexOf("from('ai_conversations').insert"), modelAt = chat.indexOf('anthropicProvider(')
+  const capAt = chat.indexOf('ai_agent_quota_ok'), insertAt = chat.indexOf("from('ai_conversations').insert"), modelAt = chat.indexOf('selectProvider(')
   assert.ok(capAt > 0 && capAt < insertAt && insertAt < modelAt); assert.match(chat, /agent_quota_exceeded/)
 })
 test('the admin page never queries private AI tables', () => {
