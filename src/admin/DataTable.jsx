@@ -3,7 +3,7 @@ import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel
 import { Empty } from './ui'
 
 /** Searchable, sortable, paginated table (TanStack Table). `columns` are TanStack column defs. */
-export default function DataTable({ data, columns, searchPlaceholder = 'Searchâ€¦', empty = 'Nothing here yet.', toolbar, pageSize = 10, initialSearch = '' }) {
+export default function DataTable({ data, columns, searchPlaceholder = 'Searchâ€¦', empty = 'Nothing here yet.', toolbar, pageSize = 10, initialSearch = '', paginate = true }) {
   const [filter, setFilter] = useState(initialSearch)
   const [sorting, setSorting] = useState([])
   const memoCols = useMemo(() => columns, [columns])
@@ -11,7 +11,7 @@ export default function DataTable({ data, columns, searchPlaceholder = 'Searchâ€
     data, columns: memoCols, state: { globalFilter: filter, sorting },
     onGlobalFilterChange: setFilter, onSortingChange: setSorting,
     globalFilterFn: (row, _id, value) => JSON.stringify(Object.values(row.original)).toLowerCase().includes(String(value).toLowerCase()),
-    getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(),
+    getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(), ...(paginate ? { getPaginationRowModel: getPaginationRowModel() } : {}),
     initialState: { pagination: { pageSize } },
   })
   const rows = table.getRowModel().rows
@@ -38,7 +38,7 @@ export default function DataTable({ data, columns, searchPlaceholder = 'Searchâ€
           </table>
         </div>
       )}
-      {table.getPageCount() > 1 && (
+      {paginate && table.getPageCount() > 1 && (
         <div className="mt-3 flex items-center justify-between text-sm text-forest/70">
           <span>Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()} Â· {table.getFilteredRowModel().rows.length} rows</span>
           <div className="flex gap-2">
