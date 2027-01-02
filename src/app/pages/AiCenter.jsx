@@ -8,6 +8,8 @@ import { ago, dateFmt } from '@/admin/fmt'
 import { useWedding } from '../WeddingContext'
 import Markdown from '@/components/Markdown'
 import { loadSavedChat, pickRestore, saveChat } from '@/lib/aiChatState'
+import { SUGGEST_PROMPT, profileSuggestions } from '@/lib/aiSuggest'
+import { KIND_LABEL, buildActivity } from '@/lib/aiActivity'
 
 const PROMPTS = {
   nia: ['What should we focus on this week?', 'Review our overall wedding progress.', 'What is overdue or coming up soon?'],
@@ -25,13 +27,13 @@ const ERR = {
   rate_limited: 'You are sending messages too quickly. Please wait a minute.',
   ai_not_configured: 'The AI Copilot is switched on but not connected to an AI provider yet.',
   ai_unavailable: 'The AI service did not respond. Please try again in a moment.',
+  ai_timeout: 'That took too long to answer. Try a shorter question, or try again in a moment.',
+  ai_busy: 'The AI service is busy right now. Please try again in a minute.',
   agent_disabled: 'That assistant is turned off right now.',
   forbidden: 'Only the couple can use the AI Copilot.',
   account_inactive: 'This account is not active.',
 }
 const SEVERITY_TONE = { urgent: 'red', attention: 'gold', info: 'green' }
-const KIND_LABEL = { briefing: 'Daily briefing', weekly_report: 'Weekly report', budget_alert: 'Budget', rsvp_followup: 'Guests', vendor_followup: 'Vendors', schedule_alert: 'Timeline' }
-const ACTION_BADGE = { pending: 'gold', executed: 'green', rejected: 'gray', expired: 'gray', failed: 'red', approved: 'green', executing: 'gold' }
 
 export default function AiCenter() {
   const { wedding, writable } = useWedding()
@@ -66,8 +68,9 @@ export default function AiCenter() {
   const agents = data?.agents ?? []
   const agent = agents.find((a) => a.id === agentId)
   const pending = (data?.actions ?? []).filter((a) => a.status === 'pending' && new Date(a.expires_at) > new Date())
-  const history = (data?.actions ?? []).filter((a) => a.status !== 'pending' || new Date(a.expires_at) <= new Date())
   const st = data?.status
+  const suggestions = useMemo(() => profileSuggestions(wedding, data?.memory), [wedding, data?.memory])
+  const activity = useMemo(() => buildActivity({ convs: data?.convs, actions: data?.actions, memory: data?.memory, recs: data?.recs, agents: data?.agents }), [data])
   const usable = st?.enabled && st?.allowed && (st?.limit ?? 0) > (st?.used ?? 0)
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages, busy])
@@ -116,6 +119,18 @@ export default function AiCenter() {
     if (e) return toast('Could not save that note.', 'error')
     setMemText(''); refresh()
   }
+  const saveSuggestion = async (s) => {
+    const { error: e } = await supabase.from('ai_memory').insert({ wedding_id: wedding.id, content: s.content, kind: 'fact', source: 'user', created_by: (await supabase.auth.getUser()).data.user?.id })
+    if (e) return toast('Could not save that note.', 'error')
+    toast('Saved to memory.'); refresh()
+  }
+  const saveAllSuggestions = async () => {
+    const uid = (await supabase.auth.getUser()).data.user?.id
+    const { error: e } = await supabase.from('ai_memory').insert(suggestions.map((s) => ({ wedding_id: wedding.id, content: s.content, kind: 'fact', source: 'user', created_by: uid })))
+    if (e) return toast('Could not save those notes.', 'error')
+    toast('Saved to memory.'); refresh()
+  }
+  const askForSuggestions = () => { toast('Asking your assistant. Its suggestions appear under "Waiting for your approval".'); send(SUGGEST_PROMPT) }
   const setRec = async (id, status) => {
     const { error: e } = await supabase.rpc('ai_set_recommendation_status', { p_id: id, p_status: status })
     if (e) return toast('Could not update that suggestion.', 'error')
@@ -276,14 +291,23 @@ export default function AiCenter() {
                     {writable && <button type="button" aria-label="Edit this note" onClick={() => { setEditId(m.id); setEditText(m.content) }} className="text-xs text-forest/50 hover:text-forest">Edit</button>}
                     <button type="button" aria-label="Delete this note" onClick={() => delMemory(m.id)} className="text-forest/40 hover:text-clay">×</button></>)}</li>))}</ul>
             )}
+            {writable && suggestions.length > 0 && (
+              <div className="mb-3 rounded-lg border border-gold/40 bg-gold/5 p-3">
+                <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs font-semibold text-forest">Suggested from your wedding profile</p>
+                  {suggestions.length > 1 && <button type="button" onClick={saveAllSuggestions} className="text-xs font-semibold text-forest underline-offset-2 hover:underline">Save all</button>}</div>
+                <ul className="space-y-1.5">{suggestions.map((s) => (
+                  <li key={s.key} className="flex items-center justify-between gap-2 text-sm text-forest"><span className="min-w-0">{s.content}</span><Btn variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => saveSuggestion(s)}>Save</Btn></li>))}</ul>
+              </div>
+            )}
+            <Btn variant="ghost" className="mb-3 w-full" disabled={!usable || busy || !writable} onClick={askForSuggestions}>Ask {agent?.name ?? 'an assistant'} to suggest notes</Btn>
             <div className="flex gap-2"><label htmlFor="mem" className="sr-only">New note</label><input id="mem" value={memText} onChange={(e) => setMemText(e.target.value)} maxLength={1000} placeholder="e.g. We want sage green and gold" disabled={!writable}
               className="min-w-0 flex-1 rounded-md border border-line bg-warm px-3 py-2 text-sm text-forest outline-none focus:border-forest" /><Btn variant="ghost" disabled={!memText.trim() || !writable} onClick={addMemory}>Add</Btn></div>
           </Card>
           <Card title="Recent activity">
-            {!history.length ? <p className="text-sm text-forest/60">Decisions you make will be listed here.</p> : (
-              <ul className="space-y-2">{history.slice(0, 8).map((a) => (
-                <li key={a.id} className="flex items-start justify-between gap-2 text-sm"><span className="min-w-0 text-forest"><span className="block truncate">{a.title}</span><span className="text-xs text-forest/50">{ago(a.created_at)}</span></span>
-                  <Badge tone={ACTION_BADGE[a.status === 'pending' ? 'expired' : a.status] ?? 'gray'}>{a.status === 'pending' ? 'expired' : a.status}</Badge></li>))}</ul>
+            {!activity.length ? <p className="text-sm text-forest/60">Your chats, the assistants’ suggestions and the notes you save will be listed here.</p> : (
+              <ul className="space-y-2.5">{activity.map((i) => (
+                <li key={i.id} className="flex items-start justify-between gap-2 text-sm"><span className="min-w-0 text-forest"><span className="block break-words">{i.text}</span><span className="text-xs text-forest/50">{ago(i.at)}</span></span>
+                  <Badge tone={i.tone}>{i.tag}</Badge></li>))}</ul>
             )}
           </Card>
         </div>

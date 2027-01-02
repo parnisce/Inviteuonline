@@ -9,6 +9,8 @@ export type ModelRequest = { model: string; system: string; messages: Msg[]; too
 export type ModelResponse = { content: Block[]; stopReason: string; inputTokens: number; outputTokens: number; costUsd?: number }
 export type Provider = (req: ModelRequest) => Promise<ModelResponse>
 
+/** The error code a couple's browser gets for a failed model call. Only timeouts and rate limits get their own message; the exact reason stays in the admin usage log. */
+export const clientErrorFor = (code: string) => (code === 'provider_timeout' ? 'ai_timeout' : code === 'provider_http_429' ? 'ai_busy' : 'ai_unavailable')
 export class ProviderError extends Error { retryable: boolean; status: number; constructor(m: string, status = 0, retryable = false) { super(m); this.status = status; this.retryable = retryable } }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 

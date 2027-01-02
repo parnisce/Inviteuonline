@@ -5,7 +5,7 @@ import { admin, cors, env, json, requireUser } from '../_shared/common.ts'
 import { buildSystemPrompt, isAgentId } from '../_shared/ai/agents.ts'
 import { estimateCostUsd, fence, safeText, trimHistory } from '../_shared/ai/logic.ts'
 import { runAgent } from '../_shared/ai/loop.ts'
-import { ProviderError, resolveModel, selectProvider, type Msg } from '../_shared/ai/provider.ts'
+import { ProviderError, clientErrorFor, resolveModel, selectProvider, type Msg } from '../_shared/ai/provider.ts'
 import { toolsFor } from '../_shared/ai/tools.ts'
 import { relevantMemories, supabaseEmbedder } from '../_shared/ai/embeddings.ts'
 
@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
     } catch (e) {
       const code = e instanceof ProviderError ? e.message : 'ai_failed'
       await db.from('ai_usage_logs').insert({ wedding_id: weddingId, user_id: user.id, agent_id: agentId, model, status: 'error', error: code, duration_ms: Date.now() - started })
-      return json({ error: 'ai_unavailable', conversation_id: conversationId }, 502, c)
+      return json({ error: clientErrorFor(code), conversation_id: conversationId }, 502, c)
     }
     await db.from('ai_messages').insert({ conversation_id: conversationId, wedding_id: weddingId, role: 'assistant', content: result.text.slice(0, 20000), tool_calls: result.toolTrace })
     await db.from('ai_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId)

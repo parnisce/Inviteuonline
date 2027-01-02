@@ -220,3 +220,14 @@ Rows on Admin → Weddings are now clickable and open a page for that wedding.
 - **Checks:** 379 database checks (10 new) and 169 unit tests pass. The two pages were exercised in a browser against stand-in data at desktop and phone width: row click, name link, Suspend and Reactivate, published and unpublished states. That found and fixed one real issue, a long email address widening the cards on a phone.
 - **Not verified:** the new SQL on a real Supabase project, and the Copy link button (the test pane blocks clipboard access, so only its error message was seen).
 
+## AI memory suggestions and a real activity feed (2027-01-02)
+
+The assistants now suggest memory notes, and Recent activity lists what actually happened.
+**New:** `src/lib/aiSuggest.js`, `src/lib/aiActivity.js`, `tests/ai-memory-activity.test.mjs`. **Modified:** `src/app/pages/AiCenter.jsx`, `supabase/functions/_shared/ai/agents.ts` (shared rules), `supabase/functions/_shared/ai/provider.ts` (`clientErrorFor`), `supabase/functions/ai-chat/index.ts`, `DEPLOYMENT.md`. No database change.
+- **Assistants suggest on their own:** the shared rules tell every assistant to call `propose_save_memory` in the same reply when the couple states or agrees to something lasting (theme, colours, style, must-haves, dislikes, budget priorities): one short sentence each, at most three per reply, skipping notes already saved and never for small talk. Proposals still need the couple's approval, so nothing is saved silently.
+- **Memory card:** one-click notes built from the couple's own wedding profile (style, venue, guest count, budget; hidden once saved, plus Save all), and an "Ask <assistant> to suggest notes" button that sends a fixed request through the normal chat so the assistant proposes notes.
+- **Recent activity:** chats, assistant suggestions still waiting, decisions (executed, rejected, expired, failed), saved notes (marked "AI suggestion" or "you") and briefings, newest first, ten at a time.
+- **Failures:** a model timeout and a rate limit (HTTP 429) now show their own message to couples. Every other failure keeps the generic message; the exact code is in the admin usage log (Admin → AI Management → Security).
+- **Checks:** 189 unit tests (9 new) and a strict type check of the shared AI files pass. The page was exercised in a browser against stand-in data at desktop and phone width: suggestions, Save, Save all, the ask button and the activity list.
+- **Not verified:** whether a real model calls the memory tool when it should (that needs a live call after `ai-chat` is redeployed), and why Lumi failed in the owner's screenshot (the reason is only in the live usage log).
+
