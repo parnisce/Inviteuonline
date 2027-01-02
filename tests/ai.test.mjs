@@ -164,38 +164,38 @@ test('provider sends the key only in a header and the tools in the body', async 
 
 // ---------- agent loop ----------
 const textResp = (text, i = 1, o = 1) => ({ content: [{ type: 'text', text }], stopReason: 'end_turn', inputTokens: i, outputTokens: o })
-const useResp = (...uses) => ({ content: uses.map((u, i) => ({ type: 'tool_use', id: `t${i}`, name: u[0], input: u[1] ?? {} })), stopReason: 'tool_use', inputTokens: 5, outputTokens: 2 })
+const toolCallResp = (...uses) => ({ content: uses.map((u, i) => ({ type: 'tool_use', id: `t${i}`, name: u[0], input: u[1] ?? {} })), stopReason: 'tool_use', inputTokens: 5, outputTokens: 2 })
 const scripted = (...rs) => { const seen = []; const f = async (req) => { seen.push(JSON.parse(JSON.stringify(req.messages))); return rs.shift() }; f.seen = seen; return f }
 
 test('loop runs a tool, feeds back the result and totals the tokens', async () => {
-  const provider = scripted(useResp(['get_x', {}]), textResp('Done', 3, 4))
+  const provider = scripted(toolCallResp(['get_x', {}]), textResp('Done', 3, 4))
   const r = await runAgent({ provider, model: 'm', system: 's', history: [{ role: 'user', content: 'q' }], tools: [{ def: { name: 'get_x', description: '', input_schema: {} }, run: async () => ({ n: 42 }) }] })
   assert.equal(r.text, 'Done'); assert.equal(r.inputTokens, 8); assert.equal(r.outputTokens, 6); assert.deepEqual(r.toolTrace, [{ name: 'get_x', ok: true }])
   assert.ok(JSON.stringify(provider.seen[1]).includes('\\"n\\":42'))
 })
 test('loop: a tool outside the allow-list is refused, not executed', async () => {
   let ran = false
-  const provider = scripted(useResp(['delete_everything', {}]), textResp('ok'))
+  const provider = scripted(toolCallResp(['delete_everything', {}]), textResp('ok'))
   const r = await runAgent({ provider, model: 'm', system: 's', history: [], tools: [{ def: { name: 'get_x', description: '', input_schema: {} }, run: async () => { ran = true } }] })
   assert.equal(ran, false); assert.deepEqual(r.toolTrace, [{ name: 'delete_everything', ok: false }]); assert.match(JSON.stringify(provider.seen[1]), /unknown_tool/)
 })
 test('loop: a throwing tool becomes an error result, the loop continues', async () => {
-  const provider = scripted(useResp(['boom']), textResp('recovered'))
+  const provider = scripted(toolCallResp(['boom']), textResp('recovered'))
   const r = await runAgent({ provider, model: 'm', system: 's', history: [], tools: [{ def: { name: 'boom', description: '', input_schema: {} }, run: async () => { throw new Error('database_error') } }] })
   assert.equal(r.text, 'recovered'); assert.equal(r.toolTrace[0].ok, false)
 })
 test('loop: step and tool-call limits stop runaway agents', async () => {
-  const forever = async () => useResp(['get_x'])
+  const forever = async () => toolCallResp(['get_x'])
   const tool = { def: { name: 'get_x', description: '', input_schema: {} }, run: async () => ({}) }
   const r = await runAgent({ provider: forever, model: 'm', system: 's', history: [], tools: [tool], maxSteps: 3 })
   assert.equal(r.hitLimit, true); assert.equal(r.steps, 3)
   let calls = 0
-  const many = scripted(useResp(['get_x'], ['get_x'], ['get_x']), textResp('end'))
+  const many = scripted(toolCallResp(['get_x'], ['get_x'], ['get_x']), textResp('end'))
   const r2 = await runAgent({ provider: many, model: 'm', system: 's', history: [], tools: [{ ...tool, run: async () => { calls++ } }], maxToolCalls: 2 })
   assert.equal(calls, 2); assert.match(JSON.stringify(many.seen[1]), /tool_call_limit_reached/); assert.equal(r2.text, 'end')
 })
 test('loop: huge tool output is truncated before it goes back to the model', async () => {
-  const provider = scripted(useResp(['big']), textResp('ok'))
+  const provider = scripted(toolCallResp(['big']), textResp('ok'))
   await runAgent({ provider, model: 'm', system: 's', history: [], tools: [{ def: { name: 'big', description: '', input_schema: {} }, run: async () => ({ blob: 'x'.repeat(50000) }) }] })
   assert.ok(JSON.stringify(provider.seen[1]).length < 14000)
 })
