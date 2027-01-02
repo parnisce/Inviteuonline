@@ -157,3 +157,15 @@ top bar with a title, user search that opens All users filtered, a bell with the
 Checked in a browser against stand-in data at 1440px and 375px: all 18 admin pages load with no sideways scrolling or console errors, and the range tabs, search, group collapse, account menu and phone drawer work.
 Not verified: a real super-admin sign-in against Supabase, and the drawer slide animation (the browser pane was hidden, so transitions did not run; the open and closed positions were checked with the transition off).
 Limits: the KPI change figures compare the last two months of the existing 12-month series, so they are rough early in a month. The search box searches users only.
+
+## Homepage hero: sliding showcase and motion (2027-01-02)
+
+The flat hero panel is replaced by a sliding showcase of eight real invitation designs from the template library (Romantic Floral, Crimson Gold, Boho Sunset, Midnight Stars, Pearl Ivory, Baroque Gold, Watercolor Blush, Tropical Palms),
+so the "images" are the product itself. **New:** `src/components/landing/HeroShowcase.jsx`, `tests/hero-showcase.test.mjs`. **Modified:** `src/components/landing/Hero.jsx`, `src/index.css` (hero keyframes and a reduced-motion block).
+- **Slider:** a fanned stack with the front card centred and neighbours behind it. It advances every 3.8 seconds; arrows, dots, the arrow keys, a swipe and a click on a side card all work; hovering or focusing pauses it (touch does not), and it wraps around. Each slide shows its name and a "View this design" link.
+- **Motion:** the headline lines and buttons rise in one after another, "Beautifully" carries a slow gold shimmer, the front card bobs with a light sheen, petals drift down, the leaves sway, soft background glows breathe, the dashboard and phone mock-ups float and follow the mouse slightly, and the main button glints.
+- **Accessibility:** under "reduce motion" the slider does not auto-advance and every animation is off (covered by a test). The carousel is keyboard-operable and labelled.
+- **Phones:** the dashboard and phone overlays are hidden below 640px so the invitation cards are not covered; tablet and desktop show everything.
+- **Fixed while building:** the cards were centred twice (a Tailwind class plus the inline transform), which pushed them half a card to the left; caught by measuring, covered by a test.
+Checked in a browser at 1440, 768 and 375px: no sideways scrolling, no console errors, and autoplay, arrows, dots, keys, swipe, side-card click, hover pause and wrap-around all work. 101 unit tests pass.
+Not verified: the slide and petal animations as a moving picture (the browser pane was hidden, which freezes transitions; positions were measured with transitions off), and real-photo slides. To use real couple photos instead, drop images in `public/images/` and add them as slides.
