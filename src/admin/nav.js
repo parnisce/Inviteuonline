@@ -6,7 +6,7 @@ export const GROUPS = [
   { label: 'Revenue', items: [['subscriptions', 'Subscriptions', 'subscriptions', 'past_due'], ['payments', 'Payments', 'payments'], ['plans', 'Plans & pricing', 'plans'], ['promotions', 'Promo codes', 'promos']] },
   { label: 'Content', collapsed: true, items: [['templates', 'Invitation templates', 'templates'], ['announcements', 'Announcements', 'announcements']] },
   { label: 'Insights', items: [['analytics', 'Reports & analytics', 'reports'], ['activity-logs', 'Activity log', 'activity']] },
-  { label: 'System', collapsed: true, items: [['ai', 'AI management', 'ai'], ['storage', 'Storage', 'storage'], ['features', 'Features & limits', 'features'], ['settings', 'Platform settings', 'settings']] },
+  { label: 'System', collapsed: true, items: [['ai', 'AI management', 'ai'], ['storage', 'Storage', 'storage'], ['system', 'System check', 'settings'], ['features', 'Features & limits', 'features'], ['settings', 'Platform settings', 'settings']] },
 ]
 
 export const ITEMS = GROUPS.flatMap((g) => g.items)

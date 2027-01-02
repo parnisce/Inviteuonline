@@ -128,6 +128,8 @@ The product is now called **Nuptera** everywhere in the code, emails, legal page
 - Run `supabase/migrations/008_rename_nuptera.sql` in the Supabase SQL Editor (updates the stored site name; safe to re-run).
 - Supabase → Authentication → Email Templates: edit the confirmation, reset and invite emails if they mention the old name, and set the sender name.
 - Resend: set `EMAIL_FROM` to `Nuptera <hello@your-domain>` once the domain is verified.
-- Cloudflare: rename the Turnstile widget; set `VITE_COMPANY_NAME` if you set it before (an old value of `EverAfter` would override the new default).
+- Cloudflare: rename the Turnstile widget. Old `VITE_COMPANY_NAME` / `VITE_CONTACT_EMAIL` values that mention `EverAfter` are now ignored (the build warns); set them to your real business name and a mailbox you read, then redeploy. Until you do, the footer shows no email and the legal pages say "through the contact details shown on this website".
+- Add visit counting (optional): switch on Web Analytics in Cloudflare Pages, or set `VITE_CF_ANALYTICS_TOKEN`. Verify the site in Google Search Console and Bing Webmaster Tools and set `VITE_GOOGLE_SITE_VERIFICATION` / `VITE_BING_SITE_VERIFICATION`.
+- After merging: run `supabase/migrations/022_schema_check.sql`, open Admin → System check, and fix anything it lists (see `docs/UPGRADING.md`).
 - Xendit / Stripe / Google Search Console: use the new name for the business display name.
 - The address is still `inviteuonline.pages.dev` until you add a custom domain (see section 3). Search the trademark register (IPOPHL) and domain availability for the name before you print or advertise it.

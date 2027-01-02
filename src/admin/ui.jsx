@@ -59,6 +59,7 @@ export const ErrorBox = ({ error, onRetry }) => (
   <div role="alert" className="rounded-lg border border-clay/30 bg-clay/5 p-4 text-sm text-forest">
     <p className="font-semibold">Something went wrong.</p><p className="mt-1 text-forest/75">{error?.message ?? String(error)}</p>
     {/forbidden|permission|42501/i.test(error?.message ?? '') && <p className="mt-1 text-forest/75">Your account may not be a Super Admin, or migration 003 hasn&rsquo;t been run.</p>}
+    {/database update/i.test(error?.message ?? '') && <p className="mt-1 text-forest/75">Open <b>System check</b> in the sidebar to see every update that is missing.</p>}
     {onRetry && <Btn variant="ghost" className="mt-3" onClick={onRetry}>Try again</Btn>}
   </div>
 )

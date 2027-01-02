@@ -21,7 +21,7 @@ test('the page falls back to Nora, not NIA, while the agent list loads', () => {
 test('migration 020 renames only rows that still have the original name, and is in the combined and upgrade files', () => {
   const sql = read('supabase/migrations/020_rename_assistants.sql')
   assert.match(sql, /set name = 'Nora'\s+where id = 'nia'\s+and name = 'NIA'/); assert.match(sql, /set name = 'Penny' where id = 'budget' and name = 'Budget'/)
-  for (const f of ['supabase/ALL_IN_ORDER.sql', 'supabase/UPGRADE_009_TO_021.sql']) {
+  for (const f of ['supabase/ALL_IN_ORDER.sql', 'supabase/UPGRADE_FROM_008.sql']) {
     const all = read(f), m = '-- ===== supabase/migrations/020_rename_assistants.sql =====\n'
     assert.ok(all.includes(m), f)
     const rest = all.slice(all.indexOf(m) + m.length), next = rest.indexOf('\n-- ===== supabase/migrations/')

@@ -11,11 +11,14 @@ import { DEFAULT_URL, FAQS, FEATURES, SITE_NAME, STEPS, TAGLINE, PAGES, jsonLdFo
 import { buildLegal, LEGAL_UPDATED } from '../src/data/legal.js'
 import { TEMPLATE_LIST } from '../src/data/templates.js'
 import { aboutLead, aboutSections } from '../src/data/about.js'
+import { cleanCompany, cleanEmail, cleanToken, ignoredSettings } from '../src/data/siteEnv.js'
 
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist')
 const env = process.env
 const URL_ = (env.VITE_SITE_URL || DEFAULT_URL).replace(/\/$/, '')
-const site = { company: env.VITE_COMPANY_NAME || SITE_NAME, contactEmail: (env.VITE_CONTACT_EMAIL || '').trim() }
+const site = { company: cleanCompany(env.VITE_COMPANY_NAME) || SITE_NAME, contactEmail: cleanEmail(env.VITE_CONTACT_EMAIL), analytics: Boolean(cleanToken(env.VITE_CF_ANALYTICS_TOKEN)) }
+const ignored = ignoredSettings(env)
+if (ignored.length) console.warn(`prerender: WARNING ignored an invalid or old-brand value for ${ignored.join(', ')}. Fix it in the Cloudflare Pages variables.`)
 const sameAs = [env.VITE_SOCIAL_INSTAGRAM, env.VITE_SOCIAL_FACEBOOK, env.VITE_SOCIAL_PINTEREST].filter((h) => /^https:\/\//.test(h || ''))
 const today = new Date().toISOString().slice(0, 10)
 
