@@ -309,3 +309,24 @@ select t.ok('accounts unverified for over two days are counted', (public.admin_a
 select t.ok('the report holds only counts (no personal data)', (select bool_and(jsonb_typeof(v) = 'number') from jsonb_each(public.admin_attention()) e(k, v)));
 reset role;
 delete from public.contact_inquiries; delete from public.support_tickets;
+
+\echo
+\echo === I. Admin wedding detail (migration 021) ===
+reset role;
+set role anon;
+select t.denied('anon cannot open a wedding detail', format($$select public.admin_wedding_detail(%L)$$, (select v from t.ctx where k='w3')));
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.denied('a couple cannot open a wedding detail (not even their own)', format($$select public.admin_wedding_detail(%L)$$, (select v from t.ctx where k='w1')));
+select t.denied('a couple cannot open another couple''s wedding detail', format($$select public.admin_wedding_detail(%L)$$, (select v from t.ctx where k='w3')));
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', false);
+select t.denied('an unknown wedding id is refused', $$select public.admin_wedding_detail('99999999-9999-9999-9999-999999999999')$$);
+select t.ok('the admin gets the wedding, owner, team and website', (select (d -> 'wedding' ->> 'couple_name') = 'Cara & Dan' and (d -> 'owner' ->> 'email') = 'c@t.test' and jsonb_array_length(d -> 'team') = 1 and (d -> 'website' ->> 'is_published')::boolean and (d -> 'wedding' ->> 'slug') = (select v from t.ctx where k='slug3') from (select public.admin_wedding_detail((select v::uuid from t.ctx where k='w3')) d) x));
+select t.ok('guest totals are exact (one attending guest)', (select (d -> 'guests' ->> 'total')::int = 1 and (d -> 'guests' ->> 'attending')::int = 1 and (d -> 'guests' ->> 'pending')::int = 0 from (select public.admin_wedding_detail((select v::uuid from t.ctx where k='w3')) d) x));
+select t.ok('vendor and budget totals come through', (select (d -> 'vendors' ->> 'total')::int = 1 and (d -> 'budget' ->> 'total_budget')::numeric = 300000 from (select public.admin_wedding_detail((select v::uuid from t.ctx where k='w3')) d) x));
+select t.ok('checklist totals include the recommended tasks and count overdue ones', (select (d -> 'tasks' ->> 'total')::int > 50 and (d -> 'tasks' ->> 'overdue')::int >= 0 and (d -> 'tasks' ->> 'done')::int = 0 from (select public.admin_wedding_detail((select v::uuid from t.ctx where k='w3')) d) x));
+select t.ok('it carries no guest names, emails, vendor names or tokens', (select position('victim.guest@secret.test' in d::text) = 0 and position('Victim Guest' in d::text) = 0 and position('"first_name"' in d::text) = 0 and position('Secret Vendor' in d::text) = 0 and position('guest-token-victim-0001' in d::text) = 0 and position('victim-token-0001' in d::text) = 0 from (select public.admin_wedding_detail((select v::uuid from t.ctx where k='w3')) d) x));
+select t.ok('every section other than the wedding, owner, team, subscription and website is numbers only', (select bool_and(jsonb_typeof(v) = 'number' or (k in ('guests', 'tasks', 'budget', 'vendors') and (select bool_and(jsonb_typeof(x) = 'number') from jsonb_each(v) e(kk, x))) or k in ('wedding', 'owner', 'subscription', 'website', 'team')) from jsonb_each(public.admin_wedding_detail((select v::uuid from t.ctx where k='w3'))) e(k, v)));
+reset role;
+

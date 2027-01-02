@@ -21,6 +21,7 @@ const AiAdmin = lazy(() => import('@/admin/pages/AiAdmin'))
 const Clients = lazy(() => import('@/admin/pages/Clients'))
 const ClientDetail = lazy(() => import('@/admin/pages/ClientDetail'))
 const Weddings = lazy(() => import('@/admin/pages/Weddings'))
+const WeddingDetail = lazy(() => import('@/admin/pages/WeddingDetail'))
 const Subscriptions = lazy(() => import('@/admin/pages/Subscriptions'))
 const Payments = lazy(() => import('@/admin/pages/Payments'))
 const Analytics = lazy(() => import('@/admin/pages/Analytics'))
@@ -83,6 +84,7 @@ export default function App() {
           <Route path="clients" element={<Clients />} />
           <Route path="clients/:id" element={<ClientDetail />} />
           <Route path="weddings" element={<Weddings />} />
+          <Route path="weddings/:id" element={<WeddingDetail />} />
           <Route path="subscriptions" element={<Subscriptions />} />
           <Route path="payments" element={<Payments />} />
           <Route path="plans" element={<PlansPage />} />
