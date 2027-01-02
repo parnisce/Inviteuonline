@@ -231,3 +231,11 @@ The assistants now suggest memory notes, and Recent activity lists what actually
 - **Checks:** 189 unit tests (9 new) and a strict type check of the shared AI files pass. The page was exercised in a browser against stand-in data at desktop and phone width: suggestions, Save, Save all, the ask button and the activity list.
 - **Not verified:** whether a real model calls the memory tool when it should (that needs a live call after `ai-chat` is redeployed), and why Lumi failed in the owner's screenshot (the reason is only in the live usage log).
 
+## Self-repair for a stale stylesheet after a deploy (2027-01-02)
+
+The invitation page showed unstyled in the owner's browser: the console said the stylesheet was refused because it arrived as `text/html`. The live server was correct when checked minutes later (`text/css`, same file as `main`), so the browser had been handed the HTML "not found" page for the stylesheet address while a deploy was going live, and kept it (the `/assets/*` cache rule is 5 minutes).
+**New:** `public/heal.js`, `tests/heal.test.mjs`. **Modified:** `index.html` (loads the script first in the head, so all 31 built pages get it), `DEPLOYMENT.md`.
+- **Behaviour:** when a stylesheet or script under `/assets/` on this site fails to load, the script fetches it again with `cache: 'reload'` (which also replaces the bad cached copy), waits 2s, 5s and 10s between tries, and reloads once a response with the right content type arrives. At most two reloads per visit and one repair per address, so it cannot loop. It ignores other sites' files, fonts, icons and images, and does nothing when everything loads.
+- **Checks:** 197 unit tests (8 new, running the real script against a fake browser), build, 0 audit vulnerabilities. A local test server that answered the stylesheet with HTML for its first two requests, with the `nosniff` header the real site sends, reproduced the exact console error; the page then repaired itself and reloaded once, styled.
+- **Not verified:** a real Cloudflare deploy window (it can only be seen during one). The script cannot help a browser that loaded the old page without it, so a visitor who is stuck now still needs a hard refresh or to wait out the 5-minute cache.
+
