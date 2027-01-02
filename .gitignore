@@ -29,3 +29,6 @@ dist-ssr
 !.dev.vars.example
 .env*
 !.env.example
+
+# Created by `supabase link`; holds project details, never commit
+supabase/.temp/
