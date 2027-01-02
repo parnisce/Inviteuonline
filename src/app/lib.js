@@ -1,7 +1,8 @@
 import { supabase } from '@/lib/supabase'
+import { isInlineImage } from '@/lib/inlineImage'
 
 export const publicUrl = (slug) => `${window.location.origin}/w/${slug}`
-export const mediaUrl = (path) => supabase.storage.from('wedding-media').getPublicUrl(path).data.publicUrl
+export const mediaUrl = (path) => (isInlineImage(path) ? path : supabase.storage.from('wedding-media').getPublicUrl(path).data.publicUrl)
 export const audioUrl = (path) => supabase.storage.from('wedding-audio').getPublicUrl(path).data.publicUrl
 export async function openPrivate(path, toast) {
   const { data, error } = await supabase.storage.from('wedding-private').createSignedUrl(path, 120)

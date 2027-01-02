@@ -8,7 +8,7 @@ Audit date: 2026-12-29. "Checked" means I ran it; "You" means it needs your Supa
 | # | Item | Why |
 |---|------|-----|
 | 1 | **Make sure email verification is ON.** Supabase → Authentication → Providers → Email → enable **Confirm email**, then check it by registering with a new address. | Without it anyone can register with an address they do not own. |
-| 2 | **Delete any test accounts** you created for testing, especially the test Super Admin:<br>`delete from auth.users where email in ('admin.test@example.com','couple.test@example.com');` | A test admin with a weak password must not exist on a live site. |
+| 2 | **Delete any test accounts** you created for testing, especially the test Super Admin:<br>`delete from auth.users where email in ('admin.test@example.com','couple.test@example.com');` | A test admin with a weak password must not exist on a live site. If you ran the demo wedding script, delete that wedding too (`DEPLOYMENT.md`, "Demo data"). |
 | 3 | **Make your real account the Super Admin** (SQL at the bottom of `002_roles_and_profiles.sql`), then log in and confirm `/admin` opens. | Admin is granted only in the database. |
 | 4 | **Run migrations 006 and 007** if not done (006 fixes workspace creation, 007 creates the song bucket). Re-running any file is safe. | Onboarding and song upload fail without them. |
 | 5 | **Auth redirect URLs.** Authentication → URL Configuration: Site URL `https://inviteuonline.pages.dev`; redirect URLs `https://inviteuonline.pages.dev/**` and `https://*.inviteuonline.pages.dev/**`. | Verification and reset emails link back here. |
