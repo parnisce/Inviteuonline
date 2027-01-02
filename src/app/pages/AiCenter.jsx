@@ -7,6 +7,7 @@ import { Badge, Btn, Card, Empty, ErrorBox, PageHeader, useToast } from '@/admin
 import { ago, dateFmt } from '@/admin/fmt'
 import { useWedding } from '../WeddingContext'
 import Markdown from '@/components/Markdown'
+import { loadSavedChat, pickRestore, saveChat } from '@/lib/aiChatState'
 
 const PROMPTS = {
   nia: ['What should we focus on this week?', 'Review our overall wedding progress.', 'What is overdue or coming up soon?'],
@@ -47,6 +48,8 @@ export default function AiCenter() {
   const [editId, setEditId] = useState(null)
   const [editText, setEditText] = useState('')
   const endRef = useRef(null)
+  const restored = useRef(false)
+  const [restoring, setRestoring] = useState(true)   // true until we know whether to reopen a saved conversation
 
   const { data, error, loading } = useAsync(async () => {
     const [st, ag, cv, ac, me, rc] = await Promise.all([
@@ -71,11 +74,21 @@ export default function AiCenter() {
 
   const openConv = useCallback(async (c) => {
     setConvId(c.id); setAgentId(c.agent_id); setChatError(null)
+    saveChat(localStorage, wedding.id, c.id, c.agent_id)
     const { data: ms, error: e } = await supabase.from('ai_messages').select('id,role,content,created_at').eq('conversation_id', c.id).order('created_at')
     if (e) return toast('Could not load that conversation.', 'error')
     setMessages(ms)
-  }, [toast])
-  const newChat = () => { setConvId(null); setMessages([]); setChatError(null) }
+  }, [toast, wedding.id])
+  const newChat = (nextAgent = agentId) => { setConvId(null); setMessages([]); setChatError(null); saveChat(localStorage, wedding.id, null, nextAgent) }
+
+  // On the first load, bring back the conversation the couple had open (or the latest one) instead of an empty chat.
+  useEffect(() => {
+    if (restored.current || !data) return
+    restored.current = true
+    const { conv, agent: ag } = pickRestore(loadSavedChat(localStorage, wedding.id), data.convs, data.agents)
+    const finish = async () => { if (conv) await openConv(conv); else if (ag) setAgentId(ag); setRestoring(false) }
+    finish()
+  }, [data, wedding.id, openConv])
 
   const send = async (text) => {
     const message = (text ?? draft).trim()
@@ -85,7 +98,7 @@ export default function AiCenter() {
     const { data: r, error: e } = await callFunction('ai-chat', { wedding_id: wedding.id, agent_id: agentId, message, conversation_id: convId })
     setBusy(false)
     if (e) { setChatError(ERR[e] ?? 'Something went wrong. Please try again.'); refresh(); return }
-    setConvId(r.conversation_id)
+    setConvId(r.conversation_id); saveChat(localStorage, wedding.id, r.conversation_id, agentId)
     setMessages((m) => [...m, { id: `a${Date.now()}`, role: 'assistant', content: r.reply }])
     refresh()
   }
@@ -118,7 +131,17 @@ export default function AiCenter() {
     setEditId(null); refresh()
   }
   const delMemory = async (id) => { const { error: e } = await supabase.from('ai_memory').delete().eq('id', id); if (e) toast('Could not delete that note.', 'error'); else refresh() }
-  const delConv = async (id) => { const { error: e } = await supabase.from('ai_conversations').delete().eq('id', id); if (e) return toast('Could not delete that conversation.', 'error'); if (id === convId) newChat(); refresh() }
+  const delConv = async (id) => {
+    const { error: e } = await supabase.from('ai_conversations').delete().eq('id', id)
+    if (e) { toast('Could not delete that conversation.', 'error'); return false }
+    if (id === convId) newChat()
+    refresh(); return true
+  }
+  const clearChat = async () => {
+    if (!convId) return newChat()
+    if (!window.confirm('Clear this chat? The conversation is deleted for good. Your saved wedding memory notes stay.')) return
+    if (await delConv(convId)) toast('Chat cleared.')
+  }
 
   const banner = useMemo(() => {
     if (!st) return null
@@ -158,7 +181,7 @@ export default function AiCenter() {
             <ul className="space-y-2">
               {agents.map((a) => (
                 <li key={a.id}>
-                  <button type="button" onClick={() => { setAgentId(a.id); newChat() }} disabled={!a.enabled} aria-pressed={agentId === a.id}
+                  <button type="button" onClick={() => { setAgentId(a.id); newChat(a.id) }} disabled={!a.enabled} aria-pressed={agentId === a.id}
                     className={`w-full rounded-lg border px-3 py-2.5 text-left transition disabled:opacity-50 ${agentId === a.id ? 'border-forest bg-sage/50' : 'border-line bg-warm hover:border-forest'}`}>
                     <span className="flex items-baseline justify-between gap-2"><b className="text-sm text-forest">{a.name}</b><span className="text-[0.7rem] uppercase tracking-wider text-gold">{a.title}</span></span>
                     <span className="mt-1 block text-xs leading-snug text-forest/70">{a.description}</span>
@@ -167,7 +190,7 @@ export default function AiCenter() {
               ))}
             </ul>
           </Card>
-          <Card title="Conversations" action={<Btn variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={newChat}>New</Btn>}>
+          <Card title="Conversations" action={<Btn variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => newChat()}>New</Btn>}>
             {!data?.convs?.length ? <p className="text-sm text-forest/60">No conversations yet.</p> : (
               <ul className="space-y-1">
                 {data.convs.map((c) => (
@@ -185,11 +208,19 @@ export default function AiCenter() {
         <Card className="order-1 flex min-h-[32rem] min-w-0 flex-col !p-0 xl:order-2">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
             <div className="min-w-0"><b className="font-display text-lg text-forest">{agent?.name ?? 'Nora'}</b> <span className="text-sm text-forest/60">· {agent?.title ?? 'Wedding Planner'}</span></div>
-            <label className="xl:hidden"><span className="sr-only">Choose an assistant</span>
-              <select value={agentId} onChange={(e) => { setAgentId(e.target.value); newChat() }} className="rounded-md border border-line bg-warm px-2 py-1 text-sm text-forest">{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+            <div className="flex shrink-0 items-center gap-2">
+              <label className="xl:hidden"><span className="sr-only">Choose an assistant</span>
+                <select value={agentId} onChange={(e) => { setAgentId(e.target.value); newChat(e.target.value) }} className="rounded-md border border-line bg-warm px-2 py-1 text-sm text-forest">{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+              {(convId || messages.length > 0) && (
+                <>
+                  <Btn variant="ghost" className="!px-2.5 !py-1 text-xs" disabled={busy} onClick={() => newChat()}>New chat</Btn>
+                  <Btn variant="ghost" className="!px-2.5 !py-1 text-xs !text-clay" disabled={busy} onClick={clearChat}>Clear chat</Btn>
+                </>
+              )}
+            </div>
           </div>
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4" aria-live="polite">
-            {!messages.length && !loading && (
+            {!messages.length && !loading && !restoring && (
               <div className="py-6 text-center">
                 <p className="text-sm text-forest/70">{agent?.description}</p>
                 {usable && <div className="mt-4 flex flex-wrap justify-center gap-2">{(PROMPTS[agentId] ?? []).map((p) => <button key={p} type="button" onClick={() => send(p)} className="rounded-full border border-line bg-warm px-3 py-1.5 text-xs text-forest hover:border-forest">{p}</button>)}</div>}
