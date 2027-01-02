@@ -6,6 +6,7 @@ import useAsync, { unwrap } from '@/admin/useAsync'
 import { Badge, Btn, Card, Empty, ErrorBox, PageHeader, useToast } from '@/admin/ui'
 import { ago, dateFmt } from '@/admin/fmt'
 import { useWedding } from '../WeddingContext'
+import Markdown from '@/components/Markdown'
 
 const PROMPTS = {
   nia: ['What should we focus on this week?', 'Review our overall wedding progress.', 'What is overdue or coming up soon?'],
@@ -196,7 +197,7 @@ export default function AiCenter() {
             )}
             {messages.map((m) => (
               <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === 'user' ? 'bg-forest text-warm' : 'border border-line bg-ivory text-forest'}`}>{m.content}</div>
+                <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === 'user' ? 'whitespace-pre-wrap bg-forest text-warm' : 'border border-line bg-ivory text-forest'}`}>{m.role === 'user' ? m.content : <Markdown text={m.content} />}</div>
               </div>
             ))}
             {busy && <div className="flex justify-start" role="status"><div className="rounded-2xl border border-line bg-ivory px-4 py-2.5 text-sm text-forest/60">{agent?.name ?? 'Nora'} is looking at your wedding…</div></div>}
