@@ -2578,3 +2578,11 @@ alter table public.ai_agents add constraint ai_agents_model_format check (model 
 -- The seeded default was an Anthropic-direct name. Point it at the OpenRouter equivalent, but only if nobody has changed it.
 update public.platform_settings set value = '"anthropic/claude-sonnet-5.6"'::jsonb
 where key = 'ai_default_model' and value = '"claude-sonnet-5-6"'::jsonb;
+
+-- ===== supabase/migrations/020_rename_assistants.sql =====
+-- Nuptera · 020 · friendlier display names for two AI assistants.
+-- NIA becomes Nora and Budget becomes Penny. The internal ids ('nia', 'budget') do not change, so saved conversations,
+-- settings, caps and usage history keep working. Only rows that still carry the original seeded name are renamed.
+-- Run after 019. Safe to re-run.
+update public.ai_agents set name = 'Nora'  where id = 'nia'    and name = 'NIA';
+update public.ai_agents set name = 'Penny' where id = 'budget' and name = 'Budget';

@@ -375,6 +375,20 @@ select t.fails('a name over 100 characters is refused', $$update public.ai_agent
 update public.ai_agents set model = null where id in ('nia', 'budget', 'vera');
 
 \echo
+\echo === 10d. Assistant display names (migration 020) ===
+reset role;
+select t.ok('NIA is now shown as Nora, with the same id', (select name from public.ai_agents where id = 'nia') = 'Nora');
+select t.ok('Budget is now shown as Penny, with the same id', (select name from public.ai_agents where id = 'budget') = 'Penny');
+select t.ok('the other four keep their names', (select string_agg(name, ',' order by sort) from public.ai_agents where id in ('vera','gia','lumi','eli')) = 'Vera,Gia,Lumi,Eli');
+select t.ok('there are still exactly six assistants', (select count(*) from public.ai_agents) = 6);
+-- re-running the rename changes nothing, and a name an operator set by hand is not overwritten
+update public.ai_agents set name = 'Custom Planner' where id = 'nia';
+update public.ai_agents set name = 'Nora'  where id = 'nia'    and name = 'NIA';    -- the same statements migration 020 runs
+update public.ai_agents set name = 'Penny' where id = 'budget' and name = 'Budget';
+select t.ok('re-running 020 leaves a hand-chosen name alone', (select name from public.ai_agents where id = 'nia') = 'Custom Planner');
+update public.ai_agents set name = 'Nora' where id = 'nia';
+
+\echo
 \echo === 11. Storage and cleanup ===
 select t.ok('deleting a user works', t.affected($q$delete from auth.users where email = 'b@t.test'$q$) = 1);
 select t.ok('...and their wedding and AI data cascade away', (select count(*) from public.weddings where id = (select v::uuid from t.ctx where k='w2')) = 0 and (select count(*) from public.ai_conversations where wedding_id = (select v::uuid from t.ctx where k='w2')) = 0 and (select count(*) from public.ai_memory where wedding_id = (select v::uuid from t.ctx where k='w2')) = 0);
