@@ -304,6 +304,65 @@ select t.ok('an agent with no cap reports no usage figure', (public.ai_agent_quo
 reset role;
 
 \echo
+\echo === 10b. The wedding checklist ===
+reset role;
+insert into t.ctx select 'tcount', count(*)::text from public.checklist_template();
+select t.ok('the template has 80+ tasks, each with a unique key', (select count(*) from public.checklist_template()) >= 80 and (select count(distinct source_key) from public.checklist_template()) = (select count(*) from public.checklist_template()));
+select t.ok('every template task has a tip, a known priority and a category', (select count(*) from public.checklist_template() where notes = '' or priority not in ('low','medium','high') or category = '') = 0);
+select t.ok('a new wedding starts with every recommended task', (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key is not null) = (select v::int from t.ctx where k='tcount'));
+select t.ok('...each with a tip', (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key is not null and notes = '') = 0);
+select t.ok('a task whose ideal date is still ahead is due exactly that many days before the wedding', (select due_date from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'timeline') = (select wedding_date - 30 from public.weddings where id = (select v::uuid from t.ctx where k='w1')));
+select t.ok('...and after-the-wedding tasks come after it', (select due_date from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'thanks') = (select wedding_date + 14 from public.weddings where id = (select v::uuid from t.ctx where k='w1')));
+select t.ok('a passed ideal date moves to the next week (high), two weeks (medium) or three (low)',
+  (select due_date from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'venue-book') = current_date + 7
+  and (select due_date from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'coordinator') = current_date + 14
+  and (select due_date from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'honeymoon-plan') = current_date + 21);
+select t.ok('nothing is created overdue, and no before-the-wedding task lands after the wedding',
+  (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and due_date < current_date) = 0
+  and (select count(*) from public.tasks k join public.checklist_template() c using (source_key) where k.wedding_id = (select v::uuid from t.ctx where k='w1') and c.days_before >= 0 and k.due_date > (select wedding_date from public.weddings where id = (select v::uuid from t.ctx where k='w1'))) = 0);
+
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.ok('a second press adds nothing (idempotent)', public.add_recommended_tasks((select v::uuid from t.ctx where k='w1')) = 0);
+delete from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'rings';
+update public.tasks set title = 'My own wording' where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'vows';
+insert into public.tasks (wedding_id, title) values ((select v::uuid from t.ctx where k='w1'), 'Our own custom task');
+select t.ok('pressing it again restores only the deleted one', public.add_recommended_tasks((select v::uuid from t.ctx where k='w1')) = 1);
+select t.ok('...a renamed task is not duplicated', (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and source_key = 'vows') = 1 and (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and title = 'My own wording') = 1);
+select t.ok('...and the couple''s own task is untouched', (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w1') and title = 'Our own custom task') = 1);
+reset role;
+
+-- A wedding made before this migration: keyless tasks with the old titles, one duplicated, one custom.
+delete from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w2');
+insert into public.tasks (wedding_id, title, category, created_at) values
+  ((select v::uuid from t.ctx where k='w2'), 'Book florist', 'Vendors', now() - interval '2 days'), ((select v::uuid from t.ctx where k='w2'), 'Book florist', 'Vendors', now() - interval '1 day'),
+  ((select v::uuid from t.ctx where k='w2'), 'Plan the honeymoon', 'Planning', now()), ((select v::uuid from t.ctx where k='w2'), 'Buy a puppy', 'General', now());
+select t.ok('the backfill keys the earliest task per original title', public.checklist_backfill_keys() >= 2);
+select t.ok('...only one of the two duplicate titles, and never the custom task',
+  (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w2') and source_key = 'florist') = 1
+  and (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w2') and title = 'Book florist' and source_key is null) = 1
+  and (select source_key from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w2') and title = 'Buy a puppy') is null);
+select t.ok('...and is safe to run twice', public.checklist_backfill_keys() = 0);
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select t.ok('pressing the button on an older wedding adds everything except what it already has', public.add_recommended_tasks((select v::uuid from t.ctx where k='w2')) = (select v::int from t.ctx where k='tcount') - 2);
+select t.ok('...with no duplicate of the florist or honeymoon tasks', (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w2') and source_key in ('florist','honeymoon-plan')) = 2);
+select t.ok('...and the wedding has the whole list plus its own two extras', (select count(*) from public.tasks where wedding_id = (select v::uuid from t.ctx where k='w2')) = (select v::int from t.ctx where k='tcount') + 2);
+select t.fails('a couple cannot add tasks to somebody else''s wedding', $$select public.add_recommended_tasks((select v::uuid from t.ctx where k='w1'))$$);
+select t.fails('a couple cannot call the internal seeding function', $$select public.seed_checklist((select v::uuid from t.ctx where k='w2'))$$);
+select t.fails('...or read the template function directly', $$select * from public.checklist_template()$$);
+select t.fails('...or run the backfill', $$select public.checklist_backfill_keys()$$);
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b0', false);
+select t.fails('a stranger cannot add tasks', $$select public.add_recommended_tasks((select v::uuid from t.ctx where k='w1'))$$);
+reset role;
+set role anon;
+select t.fails('an anonymous visitor cannot add tasks', $$select public.add_recommended_tasks((select v::uuid from t.ctx where k='w1'))$$);
+reset role;
+update public.subscriptions set status = 'cancelled' where wedding_id = (select v::uuid from t.ctx where k='w1');
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.fails('a wedding that is no longer writable cannot have tasks added', $$select public.add_recommended_tasks((select v::uuid from t.ctx where k='w1'))$$);
+reset role;
+update public.subscriptions set status = 'trialing' where wedding_id = (select v::uuid from t.ctx where k='w1');
+
+\echo
 \echo === 11. Storage and cleanup ===
 select t.ok('deleting a user works', t.affected($q$delete from auth.users where email = 'b@t.test'$q$) = 1);
 select t.ok('...and their wedding and AI data cascade away', (select count(*) from public.weddings where id = (select v::uuid from t.ctx where k='w2')) = 0 and (select count(*) from public.ai_conversations where wedding_id = (select v::uuid from t.ctx where k='w2')) = 0 and (select count(*) from public.ai_memory where wedding_id = (select v::uuid from t.ctx where k='w2')) = 0);

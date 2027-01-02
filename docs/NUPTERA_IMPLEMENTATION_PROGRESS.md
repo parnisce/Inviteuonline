@@ -183,3 +183,17 @@ The hero keeps its own small `DashboardMock`. The "Illustrative sample data." ca
 The figures on the tabs are sample data and agree with one another (142 of 180 replied = 78.9%; 118 + 24 = 142; category spend adds up to ₱510,000 of ₱850,000), but with the caption gone nothing on the page says they are examples.
 Checked in a browser at 1440 and 375px: all six tabs render with no clipping, no sideways scrolling and no console errors; autoplay order, wrap-around, hover pause, resume and keyboard navigation work. Fixed while building: the phone layout was 110px too wide (the tab strip held the grid column open), and the tab buttons briefly had duplicate ids.
 Not verified: the animations as moving video (the browser pane was hidden at times, which freezes animation; settled states were checked after the delays). 109 unit tests pass.
+
+## Fuller wedding checklist, shown on one page (2027-01-02)
+
+Couples now start with about 80 recommended tasks instead of 18, and the Checklist shows every task on one page (no paging).
+**New:** `supabase/migrations/018_checklist.sql`, `tests/checklist.test.mjs`. **Modified:** `src/app/pages/Checklist.jsx`, `src/admin/DataTable.jsx`, `src/admin/ResourcePage.jsx` (both gain an optional `paginate` prop; everything else still pages), `src/admin/fmt.js`, `tests/db/functional.sql`, `supabase/ALL_IN_ORDER.sql`, `DEPLOYMENT.md`.
+- **The list:** 81 tasks in 14 groups (Planning, Guests, Venue, Ceremony, Reception, Vendors, Attire, Beauty, Invitations, Logistics, Legal, Honeymoon, Wedding day, After the wedding). Each has a priority, a short tip, and a due date counted back from the wedding day, from about a year ahead to about two months after.
+- **Dates:** if a task's ideal date has already passed (a short engagement) it is moved to one, two or three weeks from today by priority, and never past the wedding day, rather than being created overdue.
+- **Existing weddings:** `add_recommended_tasks(wedding)` (couple members only, only while the wedding is writable) adds what is missing. Each task has a `source_key`, so nothing is duplicated, renamed tasks are recognised, and the couple's own tasks are never touched. A recommended task that was deleted will come back when the button is pressed. The migration keys the original 18 tasks by title.
+- **Page:** all rows on one page, filter chips with counts (All, To do, In progress, Overdue, Done), a category filter, the tip under each task, the deadline with how far away it is, and overdue tasks in red.
+- **Also fixed:** a date-only value such as a deadline was read as UTC, so in time zones behind UTC it could show the day before; `dateFmt` now reads it as a calendar date.
+- **Legal tasks:** the marriage licence, documents, seminars and certificate tasks describe Philippine practice (PSA birth certificate and CENOMAR, seminars, 10-day posting, 120-day validity) and say so. They were written from general knowledge and need checking with a local civil registrar, and changing for any other country.
+- **Checks:** 357 database checks (25 new, on a real Postgres) and 119 unit tests pass; the build succeeds. Browser-checked at 1440 and 375px against sample data: 81 rows, no pager, filters, category, the add button and its message, no sideways scrolling.
+- **Not verified:** the new SQL on Supabase itself (it ran on a throwaway Postgres 16), and the page against your real data.
+

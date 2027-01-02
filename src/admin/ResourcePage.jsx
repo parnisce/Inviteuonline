@@ -20,10 +20,11 @@ function fromForm(f, v) {
  * Generic admin CRUD page over one table. Authorization is enforced by RLS (super admin only);
  * changes are audit-logged by a database trigger.
  */
-export default function ResourcePage({ table, title, subtitle, pk = 'id', columns, fields, order = 'created_at', ascending = false, canCreate = true, canDelete = false, defaults = {}, scope = {}, canWrite = true, toolbar, onChange, createLabel = 'New', rowActions, empty, sortRows }) {
+export default function ResourcePage({ table, title, subtitle, pk = 'id', columns, fields, order = 'created_at', ascending = false, canCreate = true, canDelete = false, defaults = {}, scope = {}, canWrite = true, toolbar, onChange, createLabel = 'New', rowActions, empty, sortRows, filterRows, paginate = true }) {
   const toast = useToast()
   const { data, error, loading, reload } = useAsync(async () => (({ rows }) => (sortRows ? sortRows(rows) : rows))({ rows: unwrap(await supabase.from(table).select('*').match(scope).order(order, { ascending })) }), [table, JSON.stringify(scope)])
   const refresh = () => { reload(); onChange?.() }
+  const shown = useMemo(() => (data && filterRows ? filterRows(data) : data), [data, filterRows])
   const [editing, setEditing] = useState(null) // {row|null, form}
   const [deleting, setDeleting] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -74,7 +75,7 @@ export default function ResourcePage({ table, title, subtitle, pk = 'id', column
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} actions={<>{toolbar}{canWrite && canCreate && <Btn onClick={() => openForm(null)}>+ {createLabel}</Btn>}</>} />
-      {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : <DataTable data={data} columns={cols} empty={empty ?? 'Nothing here yet.'} />}
+      {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : <DataTable data={shown} columns={cols} empty={empty ?? 'Nothing here yet.'} paginate={paginate} />}
       {editing && (
         <Modal title={editing.row ? `Edit ${title.toLowerCase()}` : createLabel} onClose={() => setEditing(null)} wide>
           <form onSubmit={save} className="space-y-4">
