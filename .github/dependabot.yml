@@ -1,0 +1,20 @@
+# Keeps the packages current with small, grouped pull requests you can merge after the checks pass.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Major versions change how the code must be written; upgrade these on purpose, not automatically.
+      - dependency-name: '*'
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

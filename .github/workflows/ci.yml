@@ -1,0 +1,42 @@
+# Runs on every pull request and every push to main. It runs what you would run by hand, so a broken change is
+# caught before it is merged (and before Cloudflare builds it).
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Lint, tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build   # also lints src first (prebuild), so a crash-causing mistake fails here
+      - name: Dependency audit (production packages)
+        run: npm audit --omit=dev --audit-level=high
+
+  database:
+    name: Database tests (throwaway Postgres)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pgserver
+      - run: python tests/db/run.py

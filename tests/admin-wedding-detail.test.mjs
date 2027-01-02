@@ -65,5 +65,5 @@ test('the migration is super-admin only, closed to the public and in the combine
   assert.match(m, /security definer/)
   assert.match(m, /set search_path = ''/)
   assert.ok(read('supabase/ALL_IN_ORDER.sql').includes('021_admin_wedding_detail.sql'))
-  assert.ok(read('supabase/UPGRADE_009_TO_021.sql').includes('021_admin_wedding_detail.sql'))
+  assert.ok(read('supabase/UPGRADE_FROM_008.sql').includes('021_admin_wedding_detail.sql'))
 })

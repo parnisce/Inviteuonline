@@ -6,7 +6,7 @@ Supabase the SQL relies on (roles, auth, storage), then:
   1. applies profiles.sql and every migration in order,
   2. applies them all a second time (they must be safe to re-run),
   3. applies the combined supabase/ALL_IN_ORDER.sql to a fresh database and compares it with step 1; also applies
-     supabase/UPGRADE_009_TO_021.sql on top of a database at migration 008 and compares that,
+     supabase/UPGRADE_FROM_008.sql on top of a database at migration 008 and compares that,
   4. runs functional.sql (AI features, approvals, memory, automations, admin reports),
   5. runs security.sql (anonymous visitors, cross-couple access, member management, admin, storage).
 
@@ -71,7 +71,7 @@ if a != b:
     failures.append(f'combined ALL_IN_ORDER.sql differs from the migrations ({a} vs {b})')
 
 # 3b. a database that is at migration 008 (where the AI pages are missing) plus the single-paste upgrade file must end up the same
-UPGRADE = os.path.join(SQL, 'UPGRADE_009_TO_021.sql')
+UPGRADE = os.path.join(SQL, 'UPGRADE_FROM_008.sql')
 if os.path.exists(UPGRADE):
     psql(['-c', 'create database upgraded'])
     psql(['-v', 'ON_ERROR_STOP=1', '-f', boot], 'upgraded')
@@ -81,12 +81,15 @@ if os.path.exists(UPGRADE):
     c = scalar(objects, 'upgraded')
     print(f'   upgraded:   {c}')
     if a != c:
-        failures.append(f'UPGRADE_009_TO_021.sql does not produce the same database as the migrations ({a} vs {c})')
+        failures.append(f'UPGRADE_FROM_008.sql does not produce the same database as the migrations ({a} vs {c})')
 
 # 4 and 5. behaviour and permissions
 total_pass = 0
+# The objects the app's System check page looks for (src/lib/dbSetup.js); security.sql confirms they all exist.
+probes = sorted(set(re.findall(r"'((?:table|fn|ext):[a-z0-9_]+)'", open(os.path.join(HERE, '..', '..', 'src', 'lib', 'dbSetup.js')).read())))
+probe_literal = '{' + ','.join(probes) + '}'
 for name in ('functional.sql', 'security.sql'):
-    r = psql(['-f', os.path.join(HERE, name)])
+    r = psql(['-v', f'all_probes={probe_literal}', '-f', os.path.join(HERE, name)])
     out = r.stdout + r.stderr
     p, fl = len(re.findall(r'PASS ', out)), re.findall(r'FAIL .*', out)
     errs = [l for l in out.splitlines() if re.search(r'ERROR', l)]

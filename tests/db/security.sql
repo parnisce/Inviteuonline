@@ -330,3 +330,21 @@ select t.ok('it carries no guest names, emails, vendor names or tokens', (select
 select t.ok('every section other than the wedding, owner, team, subscription and website is numbers only', (select bool_and(jsonb_typeof(v) = 'number' or (k in ('guests', 'tasks', 'budget', 'vendors') and (select bool_and(jsonb_typeof(x) = 'number') from jsonb_each(v) e(kk, x))) or k in ('wedding', 'owner', 'subscription', 'website', 'team')) from jsonb_each(public.admin_wedding_detail((select v::uuid from t.ctx where k='w3'))) e(k, v)));
 reset role;
 
+
+\echo
+\echo === J. System check (migration 022) ===
+reset role;
+set role anon;
+select t.denied('anon cannot run the schema check', $$select public.admin_schema_check(array['table:plans'])$$);
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select t.denied('a couple cannot run the schema check', $$select public.admin_schema_check(array['table:plans'])$$);
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', false);
+select t.ok('the admin sees exactly the objects that exist', public.admin_schema_check(array['table:plans','table:no_such_table','fn:admin_schema_check','fn:no_such_fn','ext:vector','ext:no_such_ext']) @> array['table:plans','fn:admin_schema_check','ext:vector'] and array_length(public.admin_schema_check(array['table:plans','table:no_such_table','fn:admin_schema_check','fn:no_such_fn','ext:vector','ext:no_such_ext']), 1) = 3);
+select t.ok('every object the app lists as created by a migration exists once all migrations are applied', array_length(public.admin_schema_check(:'all_probes'::text[]), 1) = array_length(:'all_probes'::text[], 1));
+select t.ok('odd names are ignored, not run', coalesce(array_length(public.admin_schema_check(array['table:plans; drop table public.plans','fn:','table:','bogus:x','TABLE:plans',':']), 1), 0) = 0);
+select t.ok('the plans table is still there after those odd names', to_regclass('public.plans') is not null);
+select t.ok('an empty list or nothing gives an empty answer', coalesce(array_length(public.admin_schema_check(array[]::text[]), 1), 0) = 0 and coalesce(array_length(public.admin_schema_check(null), 1), 0) = 0);
+select t.fails('more than 200 probes are refused', $$select public.admin_schema_check(array(select 'table:plans' from generate_series(1, 201)))$$);
+reset role;

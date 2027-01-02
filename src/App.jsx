@@ -27,6 +27,7 @@ const Payments = lazy(() => import('@/admin/pages/Payments'))
 const Analytics = lazy(() => import('@/admin/pages/Analytics'))
 const ActivityLogs = lazy(() => import('@/admin/pages/ActivityLogs'))
 const Storage = lazy(() => import('@/admin/pages/Storage'))
+const SystemCheck = lazy(() => import('@/admin/pages/SystemCheck'))
 const Users = lazy(() => import('@/admin/pages/Users'))
 const AdminLogin = lazy(() => import('@/pages/AdminLogin'))
 const Contact = lazy(() => import('@/pages/Contact'))
@@ -98,6 +99,7 @@ export default function App() {
           <Route path="ai" element={<AiAdmin />} />
           <Route path="activity-logs" element={<ActivityLogs />} />
           <Route path="storage" element={<Storage />} />
+          <Route path="system" element={<SystemCheck />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         <Route path="/app" element={<RequireRole allow={['couple_owner', 'couple_member']}><Suspense fallback={null}><WeddingProvider><Outlet /></WeddingProvider></Suspense></RequireRole>}>
