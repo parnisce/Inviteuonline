@@ -169,3 +169,17 @@ so the "images" are the product itself. **New:** `src/components/landing/HeroSho
 - **Fixed while building:** the cards were centred twice (a Tailwind class plus the inline transform), which pushed them half a card to the left; caught by measuring, covered by a test.
 Checked in a browser at 1440, 768 and 375px: no sideways scrolling, no console errors, and autoplay, arrows, dots, keys, swipe, side-card click, hover pause and wrap-around all work. 101 unit tests pass.
 Not verified: the slide and petal animations as a moving picture (the browser pane was hidden, which freezes transitions; positions were measured with transitions off), and real-photo slides. To use real couple photos instead, drop images in `public/images/` and add them as slides.
+
+## Homepage dashboard preview: tab-by-tab animation (2027-01-02)
+
+The "Everything at a glance" section now shows a dashboard that walks through each of its sidebar tabs by itself, every 4.6 seconds: Overview, Checklist, Budget, Guests, Invitations and Seating.
+**New:** `src/components/landing/AnimatedDashboard.jsx`, `tests/dashboard-tabs.test.mjs`. **Modified:** `src/components/landing/DashboardPreview.jsx`, `src/index.css` (dashboard keyframes and a reduced-motion block).
+The hero keeps its own small `DashboardMock`. The "Illustrative sample data." caption is removed, as requested.
+- **Per tab:** Overview counts its numbers up and fills the progress bar; Checklist ticks tasks off one by one; Budget grows its category bars; Guests fills the RSVP bar and lists guests with status chips; Invitations shows an invitation card with a live link that types in and a QR code that pops in; Seating fills seats around six tables.
+- **Controls:** a sliding highlight follows the active tab; the tabs are real buttons (click, or the arrow keys, which move focus too); hovering or focusing pauses it; a thin gold bar shows the time left on the current tab.
+- **The list on the left** lights up the items that belong to the tab on screen (for example "Budget overview" on Budget).
+- **Phones:** the sidebar becomes a scrolling strip of tab pills above the panel.
+- **Reduced motion:** no auto-advance and every animation off (covered by a test); numbers show their final values straight away.
+The figures on the tabs are sample data and agree with one another (142 of 180 replied = 78.9%; 118 + 24 = 142; category spend adds up to ₱510,000 of ₱850,000), but with the caption gone nothing on the page says they are examples.
+Checked in a browser at 1440 and 375px: all six tabs render with no clipping, no sideways scrolling and no console errors; autoplay order, wrap-around, hover pause, resume and keyboard navigation work. Fixed while building: the phone layout was 110px too wide (the tab strip held the grid column open), and the tab buttons briefly had duplicate ids.
+Not verified: the animations as moving video (the browser pane was hidden at times, which freezes animation; settled states were checked after the delays). 109 unit tests pass.
