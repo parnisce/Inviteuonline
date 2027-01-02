@@ -109,3 +109,14 @@ To turn it off at any time, set `ai_enabled` back to `false`.
 **Admin AI Management (migration 011).** Run `supabase/migrations/011_ai_admin.sql` and redeploy `ai-chat` (it now checks the per-agent monthly cap). Then open Admin → AI Management. The AI switch is there too (it asks you to confirm). To see estimated costs, set the function secrets `AI_PRICE_IN_PER_MTOK` and `AI_PRICE_OUT_PER_MTOK` to your provider's prices per million tokens; without them cost shows $0 but tokens are still counted.
 
 **Daily briefings and weekly reports (migration 010).** No extra secrets and no new schedule: they run as the `ai_automations` step of the existing `cron` function (the same `CRON_SECRET` and the same 5-minute schedule). Run `supabase/migrations/010_ai_automations.sql`, redeploy `cron`, and they start once `ai_enabled` is true. They use no AI provider quota and send nothing outside Nuptera. To check them: Supabase → Table editor → `ai_jobs` (look for `status = 'failed'` and the `last_error` column).
+
+## Demo data (testing only)
+
+`supabase/demo/demo_wedding.sql` fills a **test** couple account with a complete invented wedding: a published invitation (story, schedule, 28-line entourage, dress-code palette, FAQ, gallery), 50 guests with RSVPs and QR passes, 8 seating tables, 14 vendors with quotations and payments, a 24-line budget, the checklist (partly done), a wedding-day timeline, guestbook messages and AI memory notes. The account is set to the Premium plan so every page is switched on.
+
+1. Register the account at `/register` (the script does not create accounts).
+2. Put that account's email on the line marked `EDIT` at the top of the file, paste the whole file into Supabase, SQL Editor, and run it.
+3. If the account already has a wedding, the script stops without changing anything. Setting `v_replace` to `true` deletes that wedding's tasks, budget, vendors, guests, seating, gallery and notes first, so only do that for an account you are happy to reset.
+
+Guests have no real email addresses (pending guests have none, the rest use the reserved `demo.invalid` domain), so reminders can never reach a real person. The pictures are small illustrations stored inside the records, which the app shows through `src/lib/inlineImage.js` (only `data:image/...` addresses, never web addresses). **Delete the demo wedding before you invite real users** (the last lines of the script show how). The database tests run the script on a throwaway Postgres (`npm run test:db`).
+
