@@ -26,7 +26,7 @@ Principles: extend the existing Vite + React + Supabase app; no rewrite; each ph
 
 ## Decisions needed from the owner (blocking real use)
 
-1. **AI provider account and monthly budget.** Calls cost money. The code supports Anthropic first; you create the key and set a spending limit.
+1. **AI provider account and monthly budget.** Calls cost money. The code supports OpenRouter (preferred) and Anthropic direct; you create the key and set a credit limit on it.
 2. **Which plans include AI and how many messages per month.** Dev defaults: Basic 0, Pro 50, Premium 300. Editable in Admin → Plans.
 3. **Privacy Policy update** before real couples use it: conversations are sent to the AI provider.
 4. **Messaging channels** for guest/vendor outreach (email only today; SMS/WhatsApp need a provider and cost).

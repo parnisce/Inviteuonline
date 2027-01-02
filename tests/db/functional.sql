@@ -363,6 +363,18 @@ reset role;
 update public.subscriptions set status = 'trialing' where wedding_id = (select v::uuid from t.ctx where k='w1');
 
 \echo
+\echo === 10c. OpenRouter model names ===
+reset role;
+select t.ok('the default model setting now names an OpenRouter model', (select value #>> '{}' from public.platform_settings where key = 'ai_default_model') = 'anthropic/claude-sonnet-5.6');
+select t.ok('an agent can use a vendor/model name', t.affected($q$update public.ai_agents set model = 'anthropic/claude-sonnet-5.6' where id = 'nia'$q$) = 1);
+select t.ok('...including OpenRouter variants with a colon', t.affected($q$update public.ai_agents set model = 'deepseek/deepseek-v4.1-flash-1214:tee' where id = 'budget'$q$) = 1);
+select t.ok('...and a plain name still works', t.affected($q$update public.ai_agents set model = 'claude-sonnet-5-6' where id = 'vera'$q$) = 1);
+select t.fails('a name with spaces is refused', $$update public.ai_agents set model = 'bad name' where id = 'nia'$$);
+select t.fails('a name with a quote or semicolon is refused', $$update public.ai_agents set model = 'x/y;drop' where id = 'nia'$$);
+select t.fails('a name over 100 characters is refused', $$update public.ai_agents set model = repeat('a', 101) where id = 'nia'$$);
+update public.ai_agents set model = null where id in ('nia', 'budget', 'vera');
+
+\echo
 \echo === 11. Storage and cleanup ===
 select t.ok('deleting a user works', t.affected($q$delete from auth.users where email = 'b@t.test'$q$) = 1);
 select t.ok('...and their wedding and AI data cascade away', (select count(*) from public.weddings where id = (select v::uuid from t.ctx where k='w2')) = 0 and (select count(*) from public.ai_conversations where wedding_id = (select v::uuid from t.ctx where k='w2')) = 0 and (select count(*) from public.ai_memory where wedding_id = (select v::uuid from t.ctx where k='w2')) = 0);
