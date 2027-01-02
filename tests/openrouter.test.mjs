@@ -160,15 +160,16 @@ test('migration 019 allows vendor/model names, keeps the length and character li
   const sql = read('supabase/migrations/019_ai_model_names.sql')
   assert.match(sql, /\^\[A-Za-z0-9\._:\/-\]\{1,100\}\$/); assert.match(sql, /drop constraint if exists ai_agents_model_format/)
   assert.match(sql, /where key = 'ai_default_model' and value = '"claude-sonnet-5-6"'::jsonb/)   // only replaces the untouched seeded default
-  for (const f of ['supabase/ALL_IN_ORDER.sql', 'supabase/UPGRADE_009_TO_019.sql']) {
+  for (const f of ['supabase/ALL_IN_ORDER.sql', 'supabase/UPGRADE_009_TO_020.sql']) {
     const all = read(f), m = '-- ===== supabase/migrations/019_ai_model_names.sql =====\n'
-    assert.ok(all.includes(m), f); assert.equal(all.slice(all.indexOf(m) + m.length).trim(), sql.trim(), f)
+    const from = all.indexOf(m) + m.length, next = all.indexOf('\n-- ===== supabase/migrations/', from)   // up to the next migration, if any
+    assert.ok(all.includes(m), f); assert.equal(all.slice(from, next === -1 ? undefined : next).trim(), sql.trim(), f)
   }
 })
-test('the single-paste upgrade file is exactly migrations 009 to 019, in order, unchanged', () => {
-  const up = read('supabase/UPGRADE_009_TO_019.sql')
+test('the single-paste upgrade file is exactly migrations 009 to 020, in order, unchanged', () => {
+  const up = read('supabase/UPGRADE_009_TO_020.sql')
   const files = readFileSync(new URL('../supabase/ALL_IN_ORDER.sql', import.meta.url), 'utf8').match(/-- ===== supabase\/migrations\/(\d{3}_[a-z_]+\.sql) =====/g).map((m) => m.match(/migrations\/(.+?) =/)[1]).filter((n) => +n.slice(0, 3) >= 9)
-  assert.equal(files.length, 11); assert.equal(files[0], '009_ai_foundation.sql'); assert.equal(files.at(-1), '019_ai_model_names.sql')
+  assert.equal(files.length, 12); assert.equal(files[0], '009_ai_foundation.sql'); assert.equal(files.at(-1), '020_rename_assistants.sql')
   const expected = files.map((n) => `-- ===== supabase/migrations/${n} =====\n${read(`supabase/migrations/${n}`).replace(/\n+$/, '')}`).join('\n\n')
   assert.ok(up.endsWith(expected + '\n'))
 })

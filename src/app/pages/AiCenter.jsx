@@ -183,7 +183,7 @@ export default function AiCenter() {
         {/* Chat */}
         <Card className="order-1 flex min-h-[32rem] min-w-0 flex-col !p-0 xl:order-2">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-            <div className="min-w-0"><b className="font-display text-lg text-forest">{agent?.name ?? 'NIA'}</b> <span className="text-sm text-forest/60">· {agent?.title ?? 'Wedding Planner'}</span></div>
+            <div className="min-w-0"><b className="font-display text-lg text-forest">{agent?.name ?? 'Nora'}</b> <span className="text-sm text-forest/60">· {agent?.title ?? 'Wedding Planner'}</span></div>
             <label className="xl:hidden"><span className="sr-only">Choose an assistant</span>
               <select value={agentId} onChange={(e) => { setAgentId(e.target.value); newChat() }} className="rounded-md border border-line bg-warm px-2 py-1 text-sm text-forest">{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           </div>
@@ -199,7 +199,7 @@ export default function AiCenter() {
                 <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === 'user' ? 'bg-forest text-warm' : 'border border-line bg-ivory text-forest'}`}>{m.content}</div>
               </div>
             ))}
-            {busy && <div className="flex justify-start" role="status"><div className="rounded-2xl border border-line bg-ivory px-4 py-2.5 text-sm text-forest/60">{agent?.name ?? 'NIA'} is looking at your wedding…</div></div>}
+            {busy && <div className="flex justify-start" role="status"><div className="rounded-2xl border border-line bg-ivory px-4 py-2.5 text-sm text-forest/60">{agent?.name ?? 'Nora'} is looking at your wedding…</div></div>}
             {chatError && <p role="alert" className="rounded-lg border border-clay/40 bg-clay/10 px-3 py-2 text-sm text-clay">{chatError}</p>}
             <div ref={endRef} />
           </div>
@@ -207,7 +207,7 @@ export default function AiCenter() {
             <label htmlFor="ai-msg" className="sr-only">Message</label>
             <textarea id="ai-msg" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} disabled={!usable || busy}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-              placeholder={usable ? `Ask ${agent?.name ?? 'NIA'} anything about your wedding…` : 'Chat is not available right now.'}
+              placeholder={usable ? `Ask ${agent?.name ?? 'Nora'} anything about your wedding…` : 'Chat is not available right now.'}
               className="min-h-[2.75rem] flex-1 resize-none rounded-lg border border-line bg-warm px-3 py-2 text-sm text-forest outline-none focus:border-forest disabled:bg-sage/30" />
             <Btn type="submit" disabled={!usable || busy || !draft.trim()}>{busy ? 'Sending…' : 'Send'}</Btn>
           </form>

@@ -31,7 +31,7 @@ Legend: ✅ built · 🟡 partial · ❌ missing. "Built" means the code exists 
 | Item | Status |
 |---|---|
 | Provider layer | ❌ |
-| NIA + 5 agents | ❌ |
+| Nora (first called NIA) + 5 agents | ❌ |
 | AI Command Center `/app/ai` | ❌ |
 | Approval system | ❌ |
 | Persistent memory, pgvector | ✅ built, untested on a live database (migration 012) |
