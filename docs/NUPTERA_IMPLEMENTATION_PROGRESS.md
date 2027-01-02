@@ -200,13 +200,23 @@ Couples now start with about 80 recommended tasks instead of 18, and the Checkli
 ## OpenRouter as the AI provider (2027-01-02)
 
 The AI Copilot now calls models through OpenRouter (one key, many models). Anthropic direct still works if only that key is set.
-**New:** `supabase/migrations/019_ai_model_names.sql`, `supabase/UPGRADE_009_TO_020.sql` (migrations 009 to 019 in one paste), `tests/openrouter.test.mjs`. **Modified:** `supabase/functions/_shared/ai/provider.ts`, `loop.ts`, `supabase/functions/ai-chat/index.ts`, `src/admin/pages/AiAdmin.jsx`, `tests/db/run.py`, `tests/db/functional.sql`, `tests/ai-admin.test.mjs`, `tests/checklist.test.mjs`, `DEPLOYMENT.md`, the AI docs.
+**New:** `supabase/migrations/019_ai_model_names.sql`, `supabase/UPGRADE_009_TO_021.sql` (migrations 009 to 019 in one paste), `tests/openrouter.test.mjs`. **Modified:** `supabase/functions/_shared/ai/provider.ts`, `loop.ts`, `supabase/functions/ai-chat/index.ts`, `src/admin/pages/AiAdmin.jsx`, `tests/db/run.py`, `tests/db/functional.sql`, `tests/ai-admin.test.mjs`, `tests/checklist.test.mjs`, `DEPLOYMENT.md`, the AI docs.
 - **Provider:** `openRouterProvider` translates between the internal message format and OpenRouter's, including tool calls. It retries rate limits and server errors (also an error body sent with HTTP 200), never retries a bad key or missing credit, and never puts the key in a body or an error message.
 - **Privacy and reliability:** each request asks for providers that support tools and do not store prompts or train on them (`data_collection: deny`). `OPENROUTER_ALLOW_DATA_COLLECTION=true` switches that off.
 - **Cost:** OpenRouter reports the real cost of each call; it is stored instead of the estimate. Without it the `AI_PRICE_*` settings still apply.
 - **Models:** default `anthropic/claude-sonnet-5.6`. `resolveModel` takes the agent's model, then `AI_MODEL`, then the platform setting, and skips any name written for the other provider (the old seeded `claude-sonnet-5-6` is skipped on OpenRouter). Migration 019 lets model names contain `/` (the old rule refused them) and updates the untouched seeded default.
 - **Choosing the provider:** `OPENROUTER_API_KEY` if set, else `ANTHROPIC_API_KEY`, else the AI reports "not configured".
-- **Upgrade file:** `UPGRADE_009_TO_020.sql` is for a database at migration 008. The database tests apply it on top of a database at 008 and check it produces the same tables, functions, policies and buckets as the migrations.
+- **Upgrade file:** `UPGRADE_009_TO_021.sql` is for a database at migration 008. The database tests apply it on top of a database at 008 and check it produces the same tables, functions, policies and buckets as the migrations.
 - **Checks:** 364 database checks (7 new, plus the upgrade step) and 141 unit tests pass; the provider, loop and logic files type-check in strict mode. The OpenRouter request and response shapes follow OpenRouter's documented OpenAI-compatible API and were tested with a stand-in, not a live call.
 - **Not verified:** a real call to OpenRouter, `ai-chat` running on Deno (its small edit could not be type-checked here), and whether the chosen models return tool calls in your region and account.
+
+## Admin: wedding detail page (2027-01-02)
+
+Rows on Admin → Weddings are now clickable and open a page for that wedding.
+**New:** `supabase/migrations/021_admin_wedding_detail.sql`, `src/admin/pages/WeddingDetail.jsx`, `src/admin/weddingLinks.js`, `tests/admin-wedding-detail.test.mjs`. **Modified:** `src/admin/pages/Weddings.jsx`, `src/admin/DataTable.jsx` (optional `onRowClick`), `src/App.jsx` (route `/admin/weddings/:id`), the combined and upgrade SQL (`UPGRADE_009_TO_021.sql` replaces `UPGRADE_009_TO_020.sql`), `tests/db/security.sql`, `tests/assistant-names.test.mjs`, `DEPLOYMENT.md`.
+- **Page:** shows the invitation website and RSVP links (copy and open buttons, and a note when the couple has not published), the template and RSVP settings, the wedding details, owner and plan, team, and totals for guests and RSVP, checklist, budget, vendors, timeline, seating and guestbook. Suspend or reactivate is on the page too.
+- **Privacy:** `admin_wedding_detail(uuid)` returns totals only, never guest names, contact details, RSVP messages, vendor names, notes or tokens. Super admin only, checked inside the function; anonymous users and couples (even for their own wedding) are refused.
+- **Table:** the whole row is clickable and the couple name is a real link. Clicks on links, buttons and fields inside a row (such as Suspend) do not navigate.
+- **Checks:** 379 database checks (10 new) and 169 unit tests pass. The two pages were exercised in a browser against stand-in data at desktop and phone width: row click, name link, Suspend and Reactivate, published and unpublished states. That found and fixed one real issue, a long email address widening the cards on a phone.
+- **Not verified:** the new SQL on a real Supabase project, and the Copy link button (the test pane blocks clipboard access, so only its error message was seen).
 

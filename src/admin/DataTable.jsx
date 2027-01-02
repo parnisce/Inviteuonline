@@ -3,7 +3,7 @@ import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel
 import { Empty } from './ui'
 
 /** Searchable, sortable, paginated table (TanStack Table). `columns` are TanStack column defs. */
-export default function DataTable({ data, columns, searchPlaceholder = 'Search…', empty = 'Nothing here yet.', toolbar, pageSize = 10, initialSearch = '', paginate = true }) {
+export default function DataTable({ data, columns, searchPlaceholder = 'Search…', empty = 'Nothing here yet.', toolbar, pageSize = 10, initialSearch = '', paginate = true, onRowClick }) {
   const [filter, setFilter] = useState(initialSearch)
   const [sorting, setSorting] = useState([])
   const memoCols = useMemo(() => columns, [columns])
@@ -32,7 +32,8 @@ export default function DataTable({ data, columns, searchPlaceholder = 'Search�
                   </th>))}</tr>))}
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((r) => <tr key={r.id} className="hover:bg-ivory/70">{r.getVisibleCells().map((c) => <td key={c.id} className="px-3 py-2.5 align-middle text-forest">{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}</tr>)}
+              {rows.map((r) => <tr key={r.id} className={onRowClick ? 'cursor-pointer hover:bg-ivory/70' : 'hover:bg-ivory/70'}
+                {...(onRowClick ? { onClick: (e) => { if (!e.target.closest('a,button,input,select,textarea,label')) onRowClick(r.original) } } : {})}>{r.getVisibleCells().map((c) => <td key={c.id} className="px-3 py-2.5 align-middle text-forest">{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}</tr>)}
               {rows.length === 0 && <tr><td colSpan={columns.length} className="px-3 py-8 text-center text-forest/60">No matches for &ldquo;{filter}&rdquo;.</td></tr>}
             </tbody>
           </table>
